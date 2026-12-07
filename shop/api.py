@@ -502,7 +502,7 @@ class UserProfileViewSet(GenericViewSet):
     def page_with_otp_required(self, request, *args, **kwargs):
         return Response({'success': True})
 
-    @action(detail=False, url_path="otp-setup", methods=['GET'])
+    @action(detail=False, url_path="otp-setup", methods=['POST'])
     def otp_setup(self, request, *args, **kwargs):
         profile, _ = Profile.objects.get_or_create(user=request.user)
 

@@ -116,8 +116,7 @@ const useProfileStore = defineStore('profileStore', () => {
     }
 
     async function setupOtp() {
-        const r = await axios.get('/api/profile/otp-setup/');
-
+        const r = await axios.post('/api/profile/otp-setup/');
         return r.data;
     }
 

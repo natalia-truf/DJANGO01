@@ -38,9 +38,8 @@ class IsManagerOrReadOnly(BasePermission):
         return is_manager(request.user)
 
 
-class TotpRequired(BasePermission):
-    """Проверяет OTP-подтверждение в Django-сессии."""
 
+class TotpRequired(BasePermission):
     message = 'Необходимо пройти дополнительную OTP-аутентификацию.'
 
     def has_permission(self, request, view):
@@ -49,24 +48,20 @@ class TotpRequired(BasePermission):
 
         session = request.session
 
-        if session.get('totp_user_id') != request.user.id:
-            return False
+        otp_good = (
+            session.get('totp_user_id') == request.user.id
+            and session.get('totp_activated', False)
+            and session.get('totp_timeout', 0) > timezone.now().timestamp()
+        )
 
-        if not session.get('totp_activated', False):
-            return False
-
-        timeout = session.get('totp_timeout')
-
-        if not timeout:
-            return False
-
-        if timezone.now().timestamp() >= timeout:
+        if not otp_good:
             session['totp_activated'] = False
             session.pop('totp_timeout', None)
             session.pop('totp_user_id', None)
             return False
 
         return True
+
 
 
 def is_admin_or_seller(user):

@@ -113,12 +113,17 @@ watch(isOpen, (val) => {
           </div>
         </div>
         
+        
         <div class="modal-footer">
-          <button v-if="!isSetupMode" type="button" class="btn btn-outline-secondary" @click="onSetup">
+          <button v-if="!isSetupMode" type="button" class="btn btn-outline-secondary" @click="onSetup" :disabled="isLoading">
             Настроить OTP
           </button>
-          <button type="button" class="btn btn-secondary" @click="closeModal">Отмена</button>
-          <button v-if="!isSetupMode" type="button" class="btn btn-primary" @click="onSubmit" :disabled="isLoading || otpCode.length !== 6">
+
+          <button type="button" class="btn btn-secondary" @click="closeModal">
+            Отмена
+          </button>
+
+          <button type="button" class="btn btn-primary" @click="onSubmit" :disabled="isLoading || otpCode.length !== 6">
             {{ isLoading ? 'Проверка...' : 'Подтвердить' }}
           </button>
         </div>

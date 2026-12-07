@@ -63,6 +63,15 @@ class OrderSerializer(serializers.ModelSerializer):
     username = serializers.CharField(source='user.username', read_only=True)
     total_price = serializers.ReadOnlyField()
 
+
+    def validate_quantity(self, value):
+        if value <= 0:
+            raise serializers.ValidationError(
+                'Количество товара должно быть больше нуля.'
+            )
+        return value
+
+
     def create(self, validated_data):
         if 'request' in self.context:
             validated_data['user'] = self.context['request'].user

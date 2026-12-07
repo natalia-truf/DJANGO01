@@ -82,38 +82,41 @@ const useShopStore = defineStore("ShopStore", () => {
         const r = await axios.get("/api/products/stats/");
         productsStats.value = r.data;
     }
-    async function addProduct(formData) {
-        try {
-            const response = await axios.post("/api/products/", formData);
+    
+async function addProduct(formData) {
+    const response = await axios.post('/api/products/', formData);
 
-            await Promise.all([
-                fetchProducts(),
-                fetchProductsStats()
-            ]);
+    await Promise.all([
+        fetchProducts(),
+        fetchProductsStats()
+    ]);
 
-            return {
-                success: true,
-                data: response.data
-            };
-        } catch (error) {
-            console.error('Ошибка добавления товара:', error.response?.data || error);
+    return {
+        success: true,
+        data: response.data
+    };
+}
 
-            return {
-                success: false,
-                error: error.response?.data || error.message
-            };
-        }
-    }
     async function removeProduct(id) {
         await axios.delete(`/api/products/${id}/`);
         fetchProducts();
         fetchProductsStats();
     }
-    async function updateProduct(id, formData) {
-        await axios.put(`/api/products/${id}/`, formData);
-        fetchProducts();
-        fetchProductsStats();
-    }
+    
+
+async function updateProduct(id, formData) {
+    const response = await axios.put(`/api/products/${id}/`, formData);
+
+    await Promise.all([
+        fetchProducts(),
+        fetchProductsStats()
+    ]);
+
+    return {
+        success: true,
+        data: response.data
+    };
+}
 
     async function fetchCategories() {
         const r = await axios.get("/api/categories/", { 

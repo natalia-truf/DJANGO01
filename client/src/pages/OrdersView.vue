@@ -149,13 +149,21 @@ function onOrderAdd() {
   orderToAdd.value = {};
 }
 
-function onRemoveClick(order) {
-  if (!profileStore.otpVerified) {
-    pendingAction.value = { type: 'delete', order };
-    showOtpModal.value = true;
-  } else {
-    shopStore.removeOrder(order.id);
-  }
+
+async function onRemoveClick(order) {
+    const otpIsValid = await profileStore.checkOtpStatus();
+
+    if (!otpIsValid) {
+        pendingAction.value = {
+            type: 'delete',
+            order
+        };
+
+        showOtpModal.value = true;
+        return;
+    }
+
+    await shopStore.removeOrder(order.id);
 }
 
 function onOrderEditClick(order) {
@@ -166,25 +174,42 @@ function onOrderEditClick(order) {
   };
 }
 
-function onUpdateOrder() {
-  if (!profileStore.otpVerified) {
-    pendingAction.value = { type: 'update' };
-    showOtpModal.value = true;
-  } else {
-    shopStore.updateOrder(orderToEdit.value.id, { ...orderToEdit.value });
-  }
+async function onUpdateOrder() {
+    const otpIsValid = await profileStore.checkOtpStatus();
+
+    if (!otpIsValid) {
+        pendingAction.value = {
+            type: 'update'
+        };
+
+        showOtpModal.value = true;
+        return;
+    }
+
+    await shopStore.updateOrder(
+        orderToEdit.value.id,
+        { ...orderToEdit.value }
+    );
 }
 
-function onOtpSuccess() {
-  if (pendingAction.value) {
-    if (pendingAction.value.type === 'delete') {
-      shopStore.removeOrder(pendingAction.value.order.id);
-    } else if (pendingAction.value.type === 'update') {
-      shopStore.updateOrder(orderToEdit.value.id, { ...orderToEdit.value });
-    }
+
+async function onOtpSuccess() {
+    if (!pendingAction.value) return;
+
+    const action = pendingAction.value;
     pendingAction.value = null;
-  }
+
+    if (action.type === 'delete') {
+        await shopStore.removeOrder(action.order.id);
+
+    } else if (action.type === 'update') {
+        await shopStore.updateOrder(
+            orderToEdit.value.id,
+            { ...orderToEdit.value }
+        );
+    }
 }
+
 </script>
 
 <template>

@@ -149,25 +149,72 @@ async function onProductAdd() {
     await submitProductAdd(fd);
 }
 
-function onRemoveClick(product) {
-  shopStore.removeProduct(product.id);
+async function onRemoveClick(product) {
+    const otpIsValid = await profileStore.checkOtpStatus();
+
+    if (!otpIsValid) {
+        pendingAction.value = {
+            type: 'delete',
+            productId: product.id
+        };
+
+        showOtpModal.value = true;
+        return;
+    }
+
+    await shopStore.removeProduct(product.id);
 }
 
 function onProductEditClick(product) {
   productToEdit.value = { ...product };
 }
 
-function onUpdateProduct() {
-  const fd = new FormData();
-  if (productEditPictureRef.value?.files[0]) fd.append('picture', productEditPictureRef.value.files[0]);
-  fd.set('name', productToEdit.value.name);
-  fd.set('price', productToEdit.value.price);
-  fd.set('category_id', productToEdit.value.category?.id || productToEdit.value.category_id);
-  fd.set('supplier_id', productToEdit.value.supplier?.id || productToEdit.value.supplier_id);
-  fd.set('description', productToEdit.value.description || '');
-  
-  shopStore.updateProduct(productToEdit.value.id, fd);
+
+async function onUpdateProduct() {
+    const fd = new FormData();
+
+    if (productEditPictureRef.value?.files[0]) {
+        fd.append('picture', productEditPictureRef.value.files[0]);
+    }
+
+    fd.set('name', productToEdit.value.name);
+    fd.set('price', productToEdit.value.price);
+    fd.set(
+        'category_id',
+        productToEdit.value.category_id ?? productToEdit.value.category?.id
+    );
+    fd.set(
+        'supplier_id',
+        productToEdit.value.supplier_id ?? productToEdit.value.supplier?.id
+    );
+    fd.set('description', productToEdit.value.description || '');
+
+    const otpIsValid = await profileStore.checkOtpStatus();
+
+    if (!otpIsValid) {
+        pendingAction.value = {
+            type: 'update',
+            productId: productToEdit.value.id,
+            formData: fd
+        };
+
+        showOtpModal.value = true;
+        return;
+    }
+
+    const result = await shopStore.updateProduct(
+        productToEdit.value.id,
+        fd
+    );
+
+    if (result.success) {
+        alert('Товар успешно обновлён!');
+    } else {
+        console.error('Ошибка обновления товара:', result.error);
+        alert('Не удалось обновить товар.');
+    }
 }
+
 
 function onImageClick(url) {
   viewImageUrl.value = url;
@@ -189,15 +236,34 @@ function onRemoveGalleryImage(image) {
   shopStore.removeGalleryImage(image);
 }
 
+
+
 async function onOtpSuccess() {
-    if (pendingAction.value?.type === 'add') {
-        const fd = pendingAction.value.formData;
+    if (!pendingAction.value) return;
 
-        pendingAction.value = null;
+    const action = pendingAction.value;
+    pendingAction.value = null;
 
-        await submitProductAdd(fd);
+    if (action.type === 'add') {
+        await submitProductAdd(action.formData);
+
+        } else if (action.type === 'update') {
+            const result = await shopStore.updateProduct(
+                action.productId,
+                action.formData
+            );
+
+            if (result.success) {
+                alert('Товар успешно обновлён!');
+            } else {
+                console.error('Ошибка обновления товара:', result.error);
+                alert('Не удалось обновить товар.');
+            }
+
+        } else if (action.type === 'delete') {
+            await shopStore.removeProduct(action.productId);
+        }
     }
-}
 </script>
 
 <template>
@@ -482,7 +548,7 @@ async function onOtpSuccess() {
   <OtpModal
     v-if="isManager"
     v-model="showOtpModal"
-    title="Подтверждение добавления товара"
+    title="Подтверждение действия с товаром"
     @success="onOtpSuccess"
 />
 
