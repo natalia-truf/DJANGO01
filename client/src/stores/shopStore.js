@@ -1,8 +1,9 @@
 import { defineStore } from "pinia";
-import { ref, onBeforeMount } from "vue";
+import { ref } from "vue";
 import axios from "axios";
 
 const useShopStore = defineStore("ShopStore", () => {
+    let lastInitializedKey = null;
     const products = ref([]);
     const categories = ref([]);
     const suppliers = ref([]);
@@ -228,6 +229,63 @@ const useShopStore = defineStore("ShopStore", () => {
         fetchOrdersStats();
     }
 
+    async function initializeForUser({
+        isAuthenticated = false,
+        role = null,
+        isSuperuser = false
+    } = {}) {
+        const isManager = isSuperuser || ['admin', 'seller'].includes(role);
+        const key = `${isAuthenticated}-${role}-${isSuperuser}`;
+
+        if (lastInitializedKey === key) {
+            return;
+        }
+
+        if (!isAuthenticated) {
+            orders.value = [];
+            ordersStats.value = {};
+            allProducts.value = [];
+        }
+
+        if (!isManager) {
+            suppliers.value = [];
+            allSuppliers.value = [];
+            suppliersStats.value = {};
+            productsStats.value = {};
+            categoriesStats.value = {};
+            pointsStats.value = {};
+        }
+
+        await Promise.all([
+            fetchProducts(),
+            fetchCategories(),
+            fetchPoints(),
+            fetchAllCategories(),
+            fetchAllPoints()
+        ]);
+
+        if (isAuthenticated) {
+            await Promise.all([
+                fetchOrders(),
+                fetchOrdersStats(),
+                fetchAllProducts()
+            ]);
+        }
+
+        if (isManager) {
+            await Promise.all([
+                fetchSuppliers(),
+                fetchSuppliersStats(),
+                fetchProductsStats(),
+                fetchCategoriesStats(),
+                fetchPointsStats(),
+                fetchAllSuppliers()
+            ]);
+        }
+
+        lastInitializedKey = key;
+    }
+
     async function addGalleryImage(formData, product) {
         await axios.post("/api/productimages/", formData);
         await fetchProducts();
@@ -236,24 +294,6 @@ const useShopStore = defineStore("ShopStore", () => {
         await axios.delete(`/api/productimages/${image.id}/`);
         await fetchProducts();
     }
-
-    onBeforeMount(() => {
-        fetchProducts();
-        fetchProductsStats();
-        fetchCategories();
-        fetchCategoriesStats();
-        fetchSuppliers();
-        fetchSuppliersStats();
-        fetchPoints();
-        fetchPointsStats();
-        fetchOrders();
-        fetchOrdersStats();
-        
-        fetchAllCategories();
-        fetchAllSuppliers();
-        fetchAllPoints();
-        fetchAllProducts();
-    });
 
     return {
         products, categories, suppliers, points, orders,
@@ -265,13 +305,13 @@ const useShopStore = defineStore("ShopStore", () => {
         pointsPage, pointsTotalCount, pointsFilter,
         ordersPage, ordersTotalCount, ordersFilter,
         categoriesFilter,
-        pageItemsCount,
+        pageItemsCount, 
 
         fetchProducts, fetchProductsStats, 
         fetchCategories, fetchCategoriesStats,
         fetchSuppliers, fetchSuppliersStats, 
         fetchPoints, fetchPointsStats, 
-        fetchOrders, fetchOrdersStats,
+        fetchOrders, fetchOrdersStats, initializeForUser,
         
         fetchAllCategories, fetchAllSuppliers, fetchAllPoints, fetchAllProducts,
 

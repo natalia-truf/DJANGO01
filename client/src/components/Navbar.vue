@@ -5,7 +5,8 @@ import { useRouter } from 'vue-router';
 
 const profileStore = useProfileStore();
 const router = useRouter();
-const { isAuthenticated, userName } = storeToRefs(profileStore);
+
+const { isAuthenticated, userName, isSuperuser } = storeToRefs(profileStore);
 
 async function onLogoutButtonClick() {
     await profileStore.logout();
@@ -28,7 +29,11 @@ async function onLogoutButtonClick() {
                     <li class="nav-item"><router-link class="nav-link" to="/points">Точки продажи</router-link></li>
                     <li class="nav-item"><router-link class="nav-link" to="/orders">Заказы</router-link></li>
                     <li class="nav-item"><router-link class="nav-link" to="/login">Вход</router-link></li>
-                    <li class="nav-item"><a class="nav-link" href="/admin">Админка</a></li>
+                    <li v-if="isSuperuser" class="nav-item">
+                        <a class="nav-link" href="http://127.0.0.1:8000/admin/">
+                            Админка
+                        </a>
+                    </li>
                 </ul>
                 <div role="search">
                     Авторизован: {{ userName }}

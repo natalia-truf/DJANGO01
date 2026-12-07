@@ -6,6 +6,7 @@ from rest_framework import serializers
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import BasePermission, IsAuthenticated
 
+from rest_framework_simplejwt.tokens import RefreshToken
 from django.contrib.auth.models import User
 from django.contrib.auth import logout as django_logout
 from django.contrib.auth import login as django_login
@@ -289,6 +290,7 @@ class OrderViewSet(GenericViewSet, mixins.ListModelMixin, mixins.CreateModelMixi
         wb.save(response)
         return response
 
+
 class UserProfileViewSet(GenericViewSet):
     permission_classes = [IsAuthenticated]
     queryset = User.objects.all()
@@ -298,95 +300,139 @@ class UserProfileViewSet(GenericViewSet):
 
     class OTPRequired(BasePermission):
         def has_permission(self, request, view):
-            return bool(request.user and cache.get('otp_good', False))
+            return bool(
+                request.user.is_authenticated
+                and cache.get(f'otp_good_{request.user.id}', False)
+            )
 
     @action(detail=False, url_path="check-login", methods=['GET'], permission_classes=[])
     def get_check_login(self, request, *args, **kwargs):
         return Response({
-            'is_authenticated': self.request.user.is_authenticated
+            'is_authenticated': request.user.is_authenticated
         })
 
-    @action(detail=False, url_path="use-login", methods=['POST'], permission_classes=[])
-    def use_login(self, request, *args, **kwargs):
+    @action(detail=False, url_path="me", methods=['GET'], permission_classes=[])
+    def get_me(self, request, *args, **kwargs):
+        data = {
+            'is_authenticated': request.user.is_authenticated
+        }
+
+        if request.user.is_authenticated:
+            profile, _ = Profile.objects.get_or_create(user=request.user)
+
+            data.update({
+                "username": request.user.username,
+                "id": request.user.id,
+                "is_superuser": request.user.is_superuser,
+                "role": profile.role,
+                "otp_enabled": bool(profile.otp_key),
+            })
+
+        return Response(data)
+
+    @action(detail=False, url_path="login", methods=['POST'], permission_classes=[])
+    def login(self, request, *args, **kwargs):
         username = request.data.get('username')
         password = request.data.get('password')
+
         user = authenticate(username=username, password=password)
-        if user:
-            django_login(request, user)
+
+        if user is None:
+            return Response(
+                {'success': False, 'error': 'Неверный логин или пароль'},
+                status=400
+            )
+
+        refresh = RefreshToken.for_user(user)
+
         return Response({
-            'is_authenticated': bool(user)
+            'success': True,
+            'access': str(refresh.access_token),
+            'refresh': str(refresh),
         })
+
+    @action(detail=False, url_path="register", methods=['POST'], permission_classes=[])
+    def register(self, request, *args, **kwargs):
+        username = request.data.get('username')
+        password = request.data.get('password')
+        role = request.data.get('role', 'buyer')
+
+        if not username or not password:
+            return Response(
+                {'error': 'Логин и пароль обязательны'},
+                status=400
+            )
+
+        if User.objects.filter(username=username).exists():
+            return Response(
+                {'error': 'Пользователь с таким логином уже существует'},
+                status=400
+            )
+
+        if role not in ['buyer', 'seller']:
+            return Response(
+                {'error': 'Недопустимая роль'},
+                status=400
+            )
+
+        user = User.objects.create_user(
+            username=username,
+            password=password
+        )
+
+        Profile.objects.update_or_create(
+            user=user,
+            defaults={'role': role}
+        )
+
+        refresh = RefreshToken.for_user(user)
+
+        return Response({
+            'success': True,
+            'access': str(refresh.access_token),
+            'refresh': str(refresh),
+        }, status=201)
+
+    @action(detail=False, url_path="logout", methods=['POST'])
+    def logout(self, request, *args, **kwargs):
+        return Response({'success': True})
 
     @action(detail=False, url_path='otp-login', methods=['POST'], serializer_class=OTPSerializer)
     def otp_login(self, request, *args, **kwargs):
         profile, _ = Profile.objects.get_or_create(user=request.user)
-        if not profile.otp_key:
-            return Response({'success': False, 'error': 'OTP не настроен'})
 
-        totp = pyotp.TOTP(profile.otp_key)
+        if not profile.otp_key:
+            return Response({
+                'success': False,
+                'error': 'OTP не настроен'
+            })
 
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
-        success = False
-        if totp.now() == serializer.validated_data['key']:
-            cache.set('otp_good', True, 600)
-            success = True
+        totp = pyotp.TOTP(profile.otp_key)
 
-        return Response({
-            'success': success
-        })
+        if totp.verify(serializer.validated_data['key'], valid_window=1):
+            cache.set(f'otp_good_{request.user.id}', True, 600)
 
-    @action(detail=False, url_path='otp-status')
+            return Response({'success': True})
+
+        return Response({'success': False})
+
+    @action(detail=False, url_path='otp-status', methods=['GET'])
     def get_otp_status(self, request, *args, **kwargs):
-        otp_good = cache.get('otp_good', False)
+        otp_good = cache.get(f'otp_good_{request.user.id}', False)
+
         return Response({
             'otp_good': otp_good
         })
 
     @action(detail=False, url_path='otp-required', permission_classes=[OTPRequired])
     def page_with_otp_required(self, request, *args, **kwargs):
-        return Response({
-            'success': True
-        })
-
-    @action(detail=False, url_path="me", methods=['GET'], permission_classes=[])
-    def get_me(self, request, *args, **kwargs):
-        data = {'is_authenticated': self.request.user.is_authenticated}
-        if self.request.user.is_authenticated:
-            profile, _ = Profile.objects.get_or_create(user=request.user)
-            data.update({
-                "username": self.request.user.username,
-                "id": self.request.user.id,
-                "is_superuser": self.request.user.is_superuser,
-                "role": profile.role,
-                "otp_enabled": bool(profile.otp_key),
-            })
-        return Response(data=data)
-
-    @action(detail=False, url_path="logout", methods=['POST'], permission_classes=[])
-    def logout(self, request, *args, **kwargs):
-        django_logout(request)
-        return Response()
-
-    @action(detail=False, url_path="login", methods=['POST'], permission_classes=[])
-    def login(self, request, *args, **kwargs):
-        username = request.data.get('username')
-        password = request.data.get('password')
-        success = False
-        status_code = 403
-        user = authenticate(username=username, password=password)
-        if user:
-            success = True
-            status_code = 200
-            django_login(request, user)
-        return Response({'success': success}, status=status_code)
+        return Response({'success': True})
 
     @action(detail=False, url_path="otp-setup", methods=['GET'])
     def otp_setup(self, request, *args, **kwargs):
-        if not request.user.is_authenticated:
-            return Response({'error': 'Не авторизован'}, status=401)
-
         profile, _ = Profile.objects.get_or_create(user=request.user)
 
         otp_key = pyotp.random_base32()
@@ -401,6 +447,7 @@ class UserProfileViewSet(GenericViewSet):
         qr = qrcode.QRCode(version=1, box_size=10, border=5)
         qr.add_data(otp_uri)
         qr.make(fit=True)
+
         img = qr.make_image(fill_color="black", back_color="white")
 
         buffer = BytesIO()
@@ -413,33 +460,13 @@ class UserProfileViewSet(GenericViewSet):
             'manual_key': otp_key
         })
 
-    @action(detail=False, url_path="register", methods=['POST'], permission_classes=[])
-    def register(self, request, *args, **kwargs):
-        username = request.data.get('username')
-        password = request.data.get('password')
-        role = request.data.get('role', 'buyer')
-    
-        if not username or not password:
-            return Response({'error': 'Логин и пароль обязательны'}, status=400)
-    
-        if User.objects.filter(username=username).exists():
-            return Response({'error': 'Пользователь с таким логином уже существует'}, status=400)
-    
-        user = User.objects.create_user(username=username, password=password)
-        Profile.objects.create(user=user, role=role)
-    
-        django_login(request, user)
-                
-        return Response({'success': True, 'message': 'Регистрация успешна'}, status=201)
-
     @action(detail=False, url_path="otp-disable", methods=['POST'])
     def otp_disable(self, request, *args, **kwargs):
-        if not request.user.is_authenticated:
-            return Response({'error': 'Не авторизован'}, status=401)
-
         profile, _ = Profile.objects.get_or_create(user=request.user)
+
         profile.otp_key = ''
         profile.save()
-        cache.delete('otp_good')
+
+        cache.delete(f'otp_good_{request.user.id}')
 
         return Response({'success': True})

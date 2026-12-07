@@ -1,13 +1,23 @@
 <script setup>
 import useProfileStore from '@/stores/profileStore';
-import { ref } from 'vue';
-import { useRouter } from 'vue-router';
+import { ref, watch } from 'vue';
+import { useRouter, useRoute } from 'vue-router';
 
 const profileStore = useProfileStore();
 const router = useRouter();
 
-const isRegisterMode = ref(false);
+const route = useRoute();
 
+const authMessage = ref(route.query.message || '');
+
+watch(
+    () => route.query.message,
+    (newMessage) => {
+        authMessage.value = newMessage || '';
+    }
+);
+
+const isRegisterMode = ref(false);
 const username = ref("");
 const password = ref("");
 const role = ref("buyer");
@@ -48,6 +58,10 @@ function toggleMode() {
             
             <div v-if="errorMessage" class="alert alert-danger">
                 {{ errorMessage }}
+            </div>
+
+            <div v-if="authMessage" class="alert alert-info">
+                {{ authMessage }}
             </div>
 
             <form @submit.prevent="onSubmit">
