@@ -1,10 +1,15 @@
 <script setup>
 import useShopStore from '@/stores/shopStore';
 import useProfileStore from '@/stores/profileStore';
-import { ref } from 'vue';
+import { ref, computed } from 'vue';
 
 const shopStore = useShopStore();
 const profileStore = useProfileStore();
+
+const isManager = computed(() => {
+  return profileStore.isSuperuser ||
+    ['seller', 'admin'].includes(profileStore.userRole);
+});
 
 const categoryToAdd = ref({});
 const categoryToEdit = ref({});
@@ -44,7 +49,7 @@ function onUpdateCategory() {
   <div class="mt-4">
     <h3 class="mb-4">Категории</h3>
 
-    <div class="row mb-3" v-if="profileStore.isSuperuser || profileStore.userRole === 'seller'">
+    <div class="row mb-3" v-if="isManager">
       <div class="col-md-12">
         <div class="card text-center bg-light">
           <div class="card-body">
@@ -55,7 +60,7 @@ function onUpdateCategory() {
       </div>
     </div>
 
-    <form @submit.prevent.stop="onCategoryAdd" class="mb-4">
+    <form v-if="isManager" @submit.prevent.stop="onCategoryAdd" class="mb-4">
       <div class="row g-2 align-items-end">
         <div class="col">
           <div class="form-floating">
@@ -93,12 +98,21 @@ function onUpdateCategory() {
                @click="onImageClick(item.picture)" data-bs-toggle="modal" data-bs-target="#viewImageModal" />
         </div>
         
-        <div class="col-md-2 col-6 text-end">
+        <div v-if="isManager" class="col-md-2 col-6 text-end">
           <div class="d-flex gap-2 justify-content-md-end justify-content-center">
-            <button class="btn btn-success btn-sm" @click="onCategoryEditClick(item)" data-bs-toggle="modal" data-bs-target="#editCategoryModal">
+            <button
+              class="btn btn-success btn-sm"
+              @click="onCategoryEditClick(item)"
+              data-bs-toggle="modal"
+              data-bs-target="#editCategoryModal"
+            >
               <i class="bi bi-pen-fill"></i>
             </button>
-            <button class="btn btn-danger btn-sm" @click="onRemoveClick(item)">
+
+            <button
+              class="btn btn-danger btn-sm"
+              @click="onRemoveClick(item)"
+            >
               <i class="bi bi-x"></i>
             </button>
           </div>
@@ -107,7 +121,7 @@ function onUpdateCategory() {
       </div>
     </div>
 
-    <div class="modal fade" id="editCategoryModal" tabindex="-1">
+    <div v-if="isManager" class="modal fade" id="editCategoryModal" tabindex="-1">
       <div class="modal-dialog">
         <div class="modal-content">
           <div class="modal-header">

@@ -6,6 +6,11 @@ import { ref, computed, watch } from 'vue';
 const shopStore = useShopStore();
 const profileStore = useProfileStore();
 
+const isManager = computed(() => {
+  return profileStore.isSuperuser ||
+    ['seller', 'admin'].includes(profileStore.userRole);
+});
+
 const supplierToAdd = ref({});
 const supplierToEdit = ref({});
 
@@ -83,7 +88,7 @@ function onUpdateSupplier() {
   <div class="mt-4">
     <h3 class="mb-4">Поставщики</h3>
 
-    <div class="row mb-3" v-if="profileStore.isSuperuser || profileStore.userRole === 'seller'">
+    <div class="row mb-3" v-if="isManager">
       <div class="col-md-12">
         <div class="card text-center bg-light">
           <div class="card-body">
@@ -94,7 +99,7 @@ function onUpdateSupplier() {
       </div>
     </div>
 
-    <form @submit.prevent.stop="onSupplierAdd" class="mb-4">
+    <form v-if="isManager" @submit.prevent.stop="onSupplierAdd" class="mb-4">
       <div class="row g-2">
         <div class="col"><div class="form-floating">
           <input type="text" class="form-control" v-model="supplierToAdd.name" required />
@@ -147,7 +152,7 @@ function onUpdateSupplier() {
           <td>{{ item.name }}</td>
           <td>{{ item.phone }}</td>
           <td class="text-center">
-            <div class="d-flex gap-2 justify-content-center">
+            <div v-if="isManager" class="d-flex gap-2 justify-content-center">
               <button class="btn btn-success btn-sm" @click="onSupplierEditClick(item)" data-bs-toggle="modal" data-bs-target="#editSupplierModal">
                 <i class="bi bi-pen-fill"></i>
               </button>
@@ -183,7 +188,7 @@ function onUpdateSupplier() {
       </ul>
     </nav>
 
-    <div class="modal fade" id="editSupplierModal" tabindex="-1">
+    <div v-if="isManager" class="modal fade" id="editSupplierModal" tabindex="-1">
       <div class="modal-dialog"><div class="modal-content">
         <div class="modal-header">
           <h1 class="modal-title fs-5">Редактировать</h1>

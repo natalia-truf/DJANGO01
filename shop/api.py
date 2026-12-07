@@ -4,7 +4,9 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework import serializers
 from rest_framework.exceptions import PermissionDenied
-from rest_framework.permissions import BasePermission, IsAuthenticated
+from rest_framework.permissions import IsAuthenticated, AllowAny
+from shop.permissions import IsManager, TotpRequired, is_manager
+from django.utils import timezone
 
 from rest_framework_simplejwt.tokens import RefreshToken
 from django.contrib.auth.models import User
@@ -14,7 +16,6 @@ from django.contrib.auth import authenticate
 from rest_framework.pagination import PageNumberPagination
 from django.db.models import Q, Count, Sum, Avg, Max, Min, F
 from django.http import HttpResponse
-from django.core.cache import cache
 
 from openpyxl import Workbook
 from openpyxl.styles import Font
@@ -53,11 +54,8 @@ class CountStatsSerializer(serializers.Serializer):
 
 
 def is_admin_or_seller(user):
-    if user.is_superuser:
-        return True
-    if hasattr(user, 'profile') and user.profile.role in ['admin', 'seller']:
-        return True
-    return False
+    return is_manager(user)
+
 
 
 class CategoryViewSet(GenericViewSet, mixins.ListModelMixin, mixins.CreateModelMixin,
@@ -66,20 +64,31 @@ class CategoryViewSet(GenericViewSet, mixins.ListModelMixin, mixins.CreateModelM
     serializer_class = CategorySerializer
     pagination_class = None
 
+    def get_permissions(self):
+        if self.action in ['list', 'retrieve']:
+            return [AllowAny()]
+
+        if self.action == 'get_stats':
+            return [IsManager()]
+
+        return [IsManager(), TotpRequired()]
+
     def get_queryset(self):
         qs = super().get_queryset()
+
         name = self.request.query_params.get('name')
         if name:
             qs = qs.filter(name__icontains=name)
+
         return qs
 
     @action(detail=False, methods=["GET"], url_path="stats")
     def get_stats(self, request, *args, **kwargs):
-        if not is_admin_or_seller(request.user):
-            raise PermissionDenied("Статистика доступна только администратору или продавцу")
         stats = Category.objects.aggregate(count=Count("id"))
         serializer = CountStatsSerializer(instance=stats)
         return Response(serializer.data)
+
+
 
 
 class SupplierViewSet(GenericViewSet, mixins.ListModelMixin, mixins.CreateModelMixin,
@@ -88,24 +97,32 @@ class SupplierViewSet(GenericViewSet, mixins.ListModelMixin, mixins.CreateModelM
     serializer_class = SupplierSerializer
     pagination_class = CustomPagination
 
+    def get_permissions(self):
+        if self.action in ['list', 'retrieve', 'get_stats']:
+            return [IsManager()]
+
+        return [IsManager(), TotpRequired()]
+
     def get_queryset(self):
         qs = super().get_queryset()
+
         name = self.request.query_params.get('name')
         phone = self.request.query_params.get('phone')
+
         if name:
             qs = qs.filter(name__icontains=name)
+
         if phone:
             qs = qs.filter(phone__icontains=phone)
+
         return qs
 
     @action(detail=False, methods=["GET"], url_path="stats")
     def get_stats(self, request, *args, **kwargs):
-        if not is_admin_or_seller(request.user):
-            raise PermissionDenied("Статистика доступна только администратору или продавцу")
         stats = Supplier.objects.aggregate(count=Count("id"))
         serializer = CountStatsSerializer(instance=stats)
-        return Response(serializer.data)
 
+        return Response(serializer.data)
 
 class PointOfSaleViewSet(GenericViewSet, mixins.ListModelMixin, mixins.CreateModelMixin,
                          mixins.RetrieveModelMixin, mixins.UpdateModelMixin, mixins.DestroyModelMixin):
@@ -113,23 +130,36 @@ class PointOfSaleViewSet(GenericViewSet, mixins.ListModelMixin, mixins.CreateMod
     serializer_class = PointOfSaleSerializer
     pagination_class = CustomPagination
 
+    def get_permissions(self):
+        if self.action in ['list', 'retrieve']:
+            return [AllowAny()]
+
+        if self.action == 'get_stats':
+            return [IsManager()]
+
+        return [IsManager(), TotpRequired()]
+
     def get_queryset(self):
         qs = super().get_queryset()
+
         name = self.request.query_params.get('name')
         address = self.request.query_params.get('address')
+
         if name:
             qs = qs.filter(name__icontains=name)
+
         if address:
             qs = qs.filter(address__icontains=address)
+
         return qs
 
     @action(detail=False, methods=["GET"], url_path="stats")
     def get_stats(self, request, *args, **kwargs):
-        if not is_admin_or_seller(request.user):
-            raise PermissionDenied("Статистика доступна только администратору или продавцу")
         stats = PointOfSale.objects.aggregate(count=Count("id"))
         serializer = CountStatsSerializer(instance=stats)
         return Response(serializer.data)
+
+
 
 
 class ProductViewSet(GenericViewSet, mixins.ListModelMixin, mixins.CreateModelMixin,
@@ -140,8 +170,18 @@ class ProductViewSet(GenericViewSet, mixins.ListModelMixin, mixins.CreateModelMi
     serializer_class = ProductSerializer
     pagination_class = CustomPagination
 
+    def get_permissions(self):
+        if self.action in ['list', 'retrieve', 'get_unique_prices']:
+            return [AllowAny()]
+
+        if self.action == 'get_stats':
+            return [IsManager()]
+
+        return [IsManager(), TotpRequired()]
+
     def get_queryset(self):
         qs = super().get_queryset()
+
         name = self.request.query_params.get('name')
         category_id = self.request.query_params.get('category')
         supplier_id = self.request.query_params.get('supplier')
@@ -150,12 +190,16 @@ class ProductViewSet(GenericViewSet, mixins.ListModelMixin, mixins.CreateModelMi
 
         if name:
             qs = qs.filter(name__icontains=name)
+
         if category_id:
             qs = qs.filter(category_id=category_id)
+
         if supplier_id:
             qs = qs.filter(supplier_id=supplier_id)
+
         if price_from:
             qs = qs.filter(price__gte=price_from)
+
         if price_to:
             qs = qs.filter(price__lte=price_to)
 
@@ -163,29 +207,43 @@ class ProductViewSet(GenericViewSet, mixins.ListModelMixin, mixins.CreateModelMi
 
     @action(detail=False, methods=["GET"], url_path="stats")
     def get_stats(self, request, *args, **kwargs):
-        if not is_admin_or_seller(request.user):
-            raise PermissionDenied("Статистика доступна только администратору или продавцу")
-
         stats = Product.objects.aggregate(
             count=Count("id"),
             avg_price=Avg("price"),
             max_price=Max("price"),
             min_price=Min("price")
         )
-        stats = {k: (v if v is not None else 0) for k, v in stats.items()}
+
+        stats = {
+            key: (value if value is not None else 0)
+            for key, value in stats.items()
+        }
 
         serializer = ProductStatsSerializer(instance=stats)
         return Response(serializer.data)
 
     @action(detail=False, methods=["GET"], url_path="unique-prices")
     def get_unique_prices(self, request, *args, **kwargs):
-        prices = Product.objects.values_list('price', flat=True).distinct().order_by('price')
-        return Response([str(p) for p in prices])
+        prices = Product.objects.values_list(
+            'price', flat=True
+        ).distinct().order_by('price')
+
+        return Response([str(price) for price in prices])
+
+
 
 class ProductImageViewSet(GenericViewSet, mixins.ListModelMixin, mixins.CreateModelMixin,
                           mixins.RetrieveModelMixin, mixins.UpdateModelMixin, mixins.DestroyModelMixin):
     queryset = ProductImage.objects.all()
     serializer_class = ProductImageSerializer
+
+    def get_permissions(self):
+        if self.action in ['list', 'retrieve']:
+            return [AllowAny()]
+
+        return [IsManager(), TotpRequired()]
+
+
 
 
 class OrderViewSet(GenericViewSet, mixins.ListModelMixin, mixins.CreateModelMixin,
@@ -194,8 +252,18 @@ class OrderViewSet(GenericViewSet, mixins.ListModelMixin, mixins.CreateModelMixi
     pagination_class = CustomPagination
 
     def get_permissions(self):
+        if self.action in ['list', 'retrieve', 'create']:
+            return [IsAuthenticated()]
+
+        if self.action == 'get_stats':
+            return [IsAuthenticated()]
+
+        if self.action == 'export_excel':
+            return [IsAuthenticated()]
+
         if self.action in ['update', 'partial_update', 'destroy']:
-            return [IsAuthenticated(), UserProfileViewSet.OTPRequired()]
+            return [IsManager(), TotpRequired()]
+
         return [IsAuthenticated()]
 
     def get_queryset(self):
@@ -244,11 +312,13 @@ class OrderViewSet(GenericViewSet, mixins.ListModelMixin, mixins.CreateModelMixi
     @action(detail=False, methods=["GET"], url_path="stats")
     def get_stats(self, request, *args, **kwargs):
         qs = self.get_queryset()
+
         stats = qs.aggregate(
             count=Count("id"),
             total_items=Sum("quantity"),
             total_sum=Sum(F('product__price') * F('quantity'))
         )
+
         serializer = OrderStatsSerializer(instance=stats)
         return Response(serializer.data)
 
@@ -260,7 +330,14 @@ class OrderViewSet(GenericViewSet, mixins.ListModelMixin, mixins.CreateModelMixi
         ws = wb.active
         ws.title = "Заказы"
 
-        headers = ["ID заказа", "Товар", "Точка продажи", "Количество", "Сумма (руб.)", "Дата"]
+        headers = [
+            "ID заказа",
+            "Товар",
+            "Точка продажи",
+            "Количество",
+            "Сумма (руб.)",
+            "Дата"
+        ]
         ws.append(headers)
 
         for cell in ws[1]:
@@ -287,6 +364,7 @@ class OrderViewSet(GenericViewSet, mixins.ListModelMixin, mixins.CreateModelMixi
             content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
         )
         response['Content-Disposition'] = 'attachment; filename=orders_export.xlsx'
+
         wb.save(response)
         return response
 
@@ -297,13 +375,6 @@ class UserProfileViewSet(GenericViewSet):
 
     class OTPSerializer(serializers.Serializer):
         key = serializers.CharField()
-
-    class OTPRequired(BasePermission):
-        def has_permission(self, request, view):
-            return bool(
-                request.user.is_authenticated
-                and cache.get(f'otp_good_{request.user.id}', False)
-            )
 
     @action(detail=False, url_path="check-login", methods=['GET'], permission_classes=[])
     def get_check_login(self, request, *args, **kwargs):
@@ -343,6 +414,8 @@ class UserProfileViewSet(GenericViewSet):
                 status=400
             )
 
+        request.session.flush()
+
         refresh = RefreshToken.for_user(user)
 
         return Response({
@@ -355,7 +428,6 @@ class UserProfileViewSet(GenericViewSet):
     def register(self, request, *args, **kwargs):
         username = request.data.get('username')
         password = request.data.get('password')
-        role = request.data.get('role', 'buyer')
 
         if not username or not password:
             return Response(
@@ -369,12 +441,6 @@ class UserProfileViewSet(GenericViewSet):
                 status=400
             )
 
-        if role not in ['buyer', 'seller']:
-            return Response(
-                {'error': 'Недопустимая роль'},
-                status=400
-            )
-
         user = User.objects.create_user(
             username=username,
             password=password
@@ -382,7 +448,7 @@ class UserProfileViewSet(GenericViewSet):
 
         Profile.objects.update_or_create(
             user=user,
-            defaults={'role': role}
+            defaults={'role': 'buyer'}
         )
 
         refresh = RefreshToken.for_user(user)
@@ -395,9 +461,16 @@ class UserProfileViewSet(GenericViewSet):
 
     @action(detail=False, url_path="logout", methods=['POST'])
     def logout(self, request, *args, **kwargs):
+        request.session.flush()
+
         return Response({'success': True})
 
-    @action(detail=False, url_path='otp-login', methods=['POST'], serializer_class=OTPSerializer)
+    @action(
+        detail=False,
+        url_path='otp-login',
+        methods=['POST'],
+        serializer_class=OTPSerializer
+    )
     def otp_login(self, request, *args, **kwargs):
         profile, _ = Profile.objects.get_or_create(user=request.user)
 
@@ -413,7 +486,10 @@ class UserProfileViewSet(GenericViewSet):
         totp = pyotp.TOTP(profile.otp_key)
 
         if totp.verify(serializer.validated_data['key'], valid_window=1):
-            cache.set(f'otp_good_{request.user.id}', True, 600)
+            request.session['totp_user_id'] = request.user.id
+            request.session['totp_activated'] = True
+            request.session['totp_timeout'] = timezone.now().timestamp() + 600
+            request.session.save()
 
             return Response({'success': True})
 
@@ -421,13 +497,27 @@ class UserProfileViewSet(GenericViewSet):
 
     @action(detail=False, url_path='otp-status', methods=['GET'])
     def get_otp_status(self, request, *args, **kwargs):
-        otp_good = cache.get(f'otp_good_{request.user.id}', False)
+        session = request.session
 
-        return Response({
-            'otp_good': otp_good
-        })
+        otp_good = (
+            session.get('totp_user_id') == request.user.id
+            and session.get('totp_activated', False)
+            and session.get('totp_timeout', 0) > timezone.now().timestamp()
+        )
 
-    @action(detail=False, url_path='otp-required', permission_classes=[OTPRequired])
+        if not otp_good:
+            session['totp_activated'] = False
+            session.pop('totp_timeout', None)
+            session.pop('totp_user_id', None)
+            session.save()
+
+        return Response({'otp_good': otp_good})
+
+    @action(
+        detail=False,
+        url_path='otp-required',
+        permission_classes=[TotpRequired]
+    )
     def page_with_otp_required(self, request, *args, **kwargs):
         return Response({'success': True})
 
@@ -438,6 +528,11 @@ class UserProfileViewSet(GenericViewSet):
         otp_key = pyotp.random_base32()
         profile.otp_key = otp_key
         profile.save()
+
+        request.session['totp_activated'] = False
+        request.session.pop('totp_timeout', None)
+        request.session.pop('totp_user_id', None)
+        request.session.save()
 
         otp_uri = pyotp.totp.TOTP(otp_key).provisioning_uri(
             name=request.user.username,
@@ -467,6 +562,10 @@ class UserProfileViewSet(GenericViewSet):
         profile.otp_key = ''
         profile.save()
 
-        cache.delete(f'otp_good_{request.user.id}')
+        request.session['totp_activated'] = False
+        request.session.pop('totp_timeout', None)
+        request.session.pop('totp_user_id', None)
+        request.session.save()
 
         return Response({'success': True})
+

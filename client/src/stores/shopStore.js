@@ -83,9 +83,26 @@ const useShopStore = defineStore("ShopStore", () => {
         productsStats.value = r.data;
     }
     async function addProduct(formData) {
-        await axios.post("/api/products/", formData);
-        fetchProducts();
-        fetchProductsStats();
+        try {
+            const response = await axios.post("/api/products/", formData);
+
+            await Promise.all([
+                fetchProducts(),
+                fetchProductsStats()
+            ]);
+
+            return {
+                success: true,
+                data: response.data
+            };
+        } catch (error) {
+            console.error('Ошибка добавления товара:', error.response?.data || error);
+
+            return {
+                success: false,
+                error: error.response?.data || error.message
+            };
+        }
     }
     async function removeProduct(id) {
         await axios.delete(`/api/products/${id}/`);

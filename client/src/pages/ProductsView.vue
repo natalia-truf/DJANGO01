@@ -6,6 +6,11 @@ import { ref, computed, watch } from 'vue';
 const shopStore = useShopStore();
 const profileStore = useProfileStore();
 
+const isManager = computed(() => {
+    return profileStore.isSuperuser ||
+        ['seller', 'admin'].includes(profileStore.userRole);
+});
+
 const productToAdd = ref({});
 const productToEdit = ref({});
 
@@ -93,17 +98,34 @@ function clearFilterCategory() {
   shopStore.fetchProducts();
 }
 
-function onProductAdd() {
-  const fd = new FormData();
-  if (productsPictureRef.value?.files[0]) fd.append('picture', productsPictureRef.value.files[0]);
-  fd.set('name', productToAdd.value.name);
-  fd.set('price', productToAdd.value.price);
-  fd.set('category_id', productToAdd.value.category_id);
-  fd.set('supplier_id', productToAdd.value.supplier_id);
-  fd.set('description', productToAdd.value.description || '');
-  
-  shopStore.addProduct(fd);
-  productToAdd.value = {};
+async function onProductAdd() {
+    const fd = new FormData();
+
+    if (productsPictureRef.value?.files[0]) {
+        fd.append('picture', productsPictureRef.value.files[0]);
+    }
+
+    fd.set('name', productToAdd.value.name);
+    fd.set('price', productToAdd.value.price);
+    fd.set('category_id', productToAdd.value.category_id);
+    fd.set('supplier_id', productToAdd.value.supplier_id);
+    fd.set('description', productToAdd.value.description || '');
+
+    const result = await shopStore.addProduct(fd);
+
+    if (result.success) {
+        alert('Товар успешно добавлен!');
+        productToAdd.value = {};
+
+        if (productsPictureRef.value) {
+            productsPictureRef.value.value = '';
+        }
+
+        shopStore.productsPage = 1;
+    } else {
+        console.error('Ошибка:', result.error);
+        alert('Не удалось добавить товар. Проверь консоль браузера.');
+    }
 }
 
 function onRemoveClick(product) {
@@ -151,7 +173,7 @@ function onRemoveGalleryImage(image) {
   <div class="mt-4">
     <h3 class="mb-4">Товары</h3>
 
-    <div class="row mb-3" v-if="profileStore.isSuperuser || profileStore.userRole === 'seller'">
+    <div class="row mb-3" v-if="isManager">
       <div class="col-md-3">
         <div class="card text-center bg-light">
           <div class="card-body">
@@ -186,7 +208,7 @@ function onRemoveGalleryImage(image) {
       </div>
     </div>
 
-    <form @submit.prevent.stop="onProductAdd" class="mb-4">
+   <form v-if="isManager" @submit.prevent.stop="onProductAdd" class="mb-4">
       <div class="row g-2">
         <div class="col"><div class="form-floating">
           <input type="text" class="form-control" v-model="productToAdd.name" required />
@@ -284,11 +306,22 @@ function onRemoveGalleryImage(image) {
           </td>
           <td class="text-center">
             <div class="d-flex gap-2 justify-content-center">
-              <button class="btn btn-success btn-sm" @click="onProductEditClick(item)" data-bs-toggle="modal" data-bs-target="#editProductModal">
-                <i class="bi bi-pen-fill"></i>
+              <button
+                  v-if="isManager"
+                  class="btn btn-success btn-sm"
+                  @click="onProductEditClick(item)"
+                  data-bs-toggle="modal"
+                  data-bs-target="#editProductModal"
+              >
+                  <i class="bi bi-pen-fill"></i>
               </button>
-              <button class="btn btn-danger btn-sm" @click="onRemoveClick(item)">
-                <i class="bi bi-x"></i>
+
+              <button
+                  v-if="isManager"
+                  class="btn btn-danger btn-sm"
+                  @click="onRemoveClick(item)"
+              >
+                  <i class="bi bi-x"></i>
               </button>
               <button class="btn btn-primary btn-sm" @click="onOpenAlbum(item)" data-bs-toggle="modal" data-bs-target="#albumModal">
                 Альбом ({{ item.images?.length || 0 }})
@@ -374,7 +407,13 @@ function onRemoveGalleryImage(image) {
           </div>
           <div class="modal-body">
             <div class="mb-3 d-flex gap-2">
-              <input type="file" class="form-control" ref="galleryPictureRef" @change="onGalleryFileChange" />
+              <input
+                  v-if="isManager"
+                  type="file"
+                  class="form-control"
+                  ref="galleryPictureRef"
+                  @change="onGalleryFileChange"
+              />
             </div>
             <div v-if="selectedProductForAlbum.images?.length > 0">
               <div :key="selectedProductForAlbum.images.length" id="carouselExampleControls" class="carousel slide" data-bs-ride="carousel">
@@ -382,8 +421,12 @@ function onRemoveGalleryImage(image) {
                   <div v-for="(img, index) in selectedProductForAlbum.images" :key="img.id" class="carousel-item" :class="{ active: index === 0 }">
                     <img :src="img.picture" class="d-block w-100" style="max-height: 400px; object-fit: contain;" alt="...">
                     <div class="text-center mt-2">
-                      <button class="btn btn-danger btn-sm" @click="onRemoveGalleryImage(img)">
-                        <i class="bi bi-x"></i> Удалить это фото
+                      <button
+                          v-if="isManager"
+                          class="btn btn-danger btn-sm"
+                          @click="onRemoveGalleryImage(img)"
+                      >
+                          <i class="bi bi-x"></i> Удалить это фото
                       </button>
                     </div>
                   </div>

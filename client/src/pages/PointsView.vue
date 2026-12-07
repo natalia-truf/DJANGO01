@@ -6,6 +6,11 @@ import { ref, computed, watch } from 'vue';
 const shopStore = useShopStore();
 const profileStore = useProfileStore();
 
+const isManager = computed(() => {
+  return profileStore.isSuperuser ||
+    ['seller', 'admin'].includes(profileStore.userRole);
+});
+
 const pointToAdd = ref({});
 const pointToEdit = ref({});
 
@@ -109,7 +114,7 @@ function onUpdatePoint() {
   <div class="mt-4">
     <h3 class="mb-4">Точки продажи</h3>
 
-    <div class="row mb-3" v-if="profileStore.isSuperuser || profileStore.userRole === 'seller'">
+    <div class="row mb-3" v-if="isManager">
       <div class="col-md-12">
         <div class="card text-center bg-light">
           <div class="card-body">
@@ -120,7 +125,7 @@ function onUpdatePoint() {
       </div>
     </div>
 
-    <form @submit.prevent.stop="onPointAdd" class="mb-4">
+    <form v-if="isManager" @submit.prevent.stop="onPointAdd" class="mb-4">
       <div class="row g-2">
         <div class="col">
           <div class="form-floating">
@@ -221,11 +226,20 @@ function onUpdatePoint() {
           <td>{{ item.name }}</td>
           <td>{{ item.address }}</td>
           <td class="text-center">
-            <div class="d-flex gap-2 justify-content-center">
-              <button class="btn btn-success btn-sm" @click="onPointEditClick(item)" data-bs-toggle="modal" data-bs-target="#editPointModal">
+            <div v-if="isManager" class="d-flex gap-2 justify-content-center">
+              <button
+                class="btn btn-success btn-sm"
+                @click="onPointEditClick(item)"
+                data-bs-toggle="modal"
+                data-bs-target="#editPointModal"
+              >
                 <i class="bi bi-pen-fill"></i>
               </button>
-              <button class="btn btn-danger btn-sm" @click="onRemoveClick(item)">
+
+              <button
+                class="btn btn-danger btn-sm"
+                @click="onRemoveClick(item)"
+              >
                 <i class="bi bi-x"></i>
               </button>
             </div>
@@ -257,7 +271,7 @@ function onUpdatePoint() {
       </ul>
     </nav>
 
-    <div class="modal fade" id="editPointModal" tabindex="-1">
+    <div v-if="isManager" class="modal fade" id="editPointModal" tabindex="-1">
       <div class="modal-dialog">
         <div class="modal-content">
           <div class="modal-header">

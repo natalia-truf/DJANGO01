@@ -8,6 +8,11 @@ import OtpModal from '@/components/OtpModal.vue';
 const shopStore = useShopStore();
 const profileStore = useProfileStore();
 
+const isManager = computed(() => {
+  return profileStore.isSuperuser ||
+    ['seller', 'admin'].includes(profileStore.userRole);
+});
+
 const orderToAdd = ref({});
 const orderToEdit = ref({});
 
@@ -305,7 +310,7 @@ function onOtpSuccess() {
           <th>Точка продажи</th>
           <th class="text-end">Кол-во</th>
           <th class="text-end">Сумма</th>
-          <th class="text-center">Действия</th>
+          <th class="text-center" v-if="isManager">Действия</th>
         </tr>
       </thead>
       <tbody>
@@ -315,7 +320,7 @@ function onOtpSuccess() {
           <td>{{ order.point?.name || 'Удалена' }}</td>
           <td class="text-end">{{ order.quantity }}</td>
           <td class="text-end">{{ order.total_price }} руб.</td>
-          <td class="text-center">
+          <td class="text-center" v-if="isManager">
             <div class="d-flex gap-2 justify-content-center">
               <button class="btn btn-success btn-sm" @click="onOrderEditClick(order)" data-bs-toggle="modal" data-bs-target="#editOrderModal"><i class="bi bi-pen-fill"></i></button>
               <button class="btn btn-danger btn-sm" @click="onRemoveClick(order)"><i class="bi bi-x"></i></button>
@@ -336,7 +341,7 @@ function onOtpSuccess() {
       </ul>
     </nav>
 
-    <div class="modal fade" id="editOrderModal" tabindex="-1">
+    <div v-if="isManager" class="modal fade" id="editOrderModal" tabindex="-1">
       <div class="modal-dialog">
         <div class="modal-content">
           <div class="modal-header">
@@ -370,6 +375,7 @@ function onOtpSuccess() {
     </div>
 
     <OtpModal 
+      v-if="isManager"
       v-model="showOtpModal" 
       title="Подтверждение действия"
       @success="onOtpSuccess"
