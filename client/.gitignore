@@ -42,3 +42,6 @@ __pycache__
 *.sqlite3
 .conda
 media
+
+*.py[cod]
+local.py

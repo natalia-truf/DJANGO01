@@ -4,3 +4,6 @@ pytest-django==4.14.0
 model-bakery
 pillow
 Faker
+pyotp
+qrcode[pil]
+openpyxl

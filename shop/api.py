@@ -8,7 +8,7 @@ from rest_framework.permissions import IsAuthenticated, AllowAny
 from shop.permissions import IsManager, TotpRequired, is_manager
 from django.utils import timezone
 
-from rest_framework_simplejwt.tokens import RefreshToken
+from django.middleware.csrf import get_token
 from django.contrib.auth.models import User
 from django.contrib.auth import logout as django_logout
 from django.contrib.auth import login as django_login
@@ -414,15 +414,10 @@ class UserProfileViewSet(GenericViewSet):
                 status=400
             )
 
-        request.session.flush()
+        django_login(request, user)
+        get_token(request)
 
-        refresh = RefreshToken.for_user(user)
-
-        return Response({
-            'success': True,
-            'access': str(refresh.access_token),
-            'refresh': str(refresh),
-        })
+        return Response({'success': True})
 
     @action(detail=False, url_path="register", methods=['POST'], permission_classes=[])
     def register(self, request, *args, **kwargs):
@@ -430,10 +425,7 @@ class UserProfileViewSet(GenericViewSet):
         password = request.data.get('password')
 
         if not username or not password:
-            return Response(
-                {'error': 'Логин и пароль обязательны'},
-                status=400
-            )
+            return Response({'error': 'Логин и пароль обязательны'}, status=400)
 
         if User.objects.filter(username=username).exists():
             return Response(
@@ -441,28 +433,17 @@ class UserProfileViewSet(GenericViewSet):
                 status=400
             )
 
-        user = User.objects.create_user(
-            username=username,
-            password=password
-        )
+        user = User.objects.create_user(username=username, password=password)
+        Profile.objects.update_or_create(user=user, defaults={'role': 'buyer'})
 
-        Profile.objects.update_or_create(
-            user=user,
-            defaults={'role': 'buyer'}
-        )
+        django_login(request, user)
+        get_token(request)
 
-        refresh = RefreshToken.for_user(user)
-
-        return Response({
-            'success': True,
-            'access': str(refresh.access_token),
-            'refresh': str(refresh),
-        }, status=201)
+        return Response({'success': True}, status=201)
 
     @action(detail=False, url_path="logout", methods=['POST'])
     def logout(self, request, *args, **kwargs):
-        request.session.flush()
-
+        django_logout(request)
         return Response({'success': True})
 
     @action(

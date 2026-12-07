@@ -2,6 +2,7 @@
 import useShopStore from '@/stores/shopStore';
 import useProfileStore from '@/stores/profileStore';
 import { ref, computed, watch } from 'vue';
+import OtpModal from '@/components/OtpModal.vue';
 
 const shopStore = useShopStore();
 const profileStore = useProfileStore();
@@ -13,6 +14,9 @@ const isManager = computed(() => {
 
 const productToAdd = ref({});
 const productToEdit = ref({});
+
+const showOtpModal = ref(false);
+const pendingAction = ref(null);
 
 const productsPictureRef = ref();
 const productEditPictureRef = ref();
@@ -98,6 +102,25 @@ function clearFilterCategory() {
   shopStore.fetchProducts();
 }
 
+async function submitProductAdd(fd) {
+    const result = await shopStore.addProduct(fd);
+
+    if (result.success) {
+        alert('Товар успешно добавлен!');
+        productToAdd.value = {};
+
+        if (productsPictureRef.value) {
+            productsPictureRef.value.value = '';
+        }
+
+        shopStore.productsPage = 1;
+        pendingAction.value = null;
+    } else {
+        console.error('Ошибка:', result.error);
+        alert('Не удалось добавить товар. Проверь консоль браузера.');
+    }
+}
+
 async function onProductAdd() {
     const fd = new FormData();
 
@@ -111,21 +134,19 @@ async function onProductAdd() {
     fd.set('supplier_id', productToAdd.value.supplier_id);
     fd.set('description', productToAdd.value.description || '');
 
-    const result = await shopStore.addProduct(fd);
+    const otpIsValid = await profileStore.checkOtpStatus();
 
-    if (result.success) {
-        alert('Товар успешно добавлен!');
-        productToAdd.value = {};
+    if (!otpIsValid) {
+        pendingAction.value = {
+            type: 'add',
+            formData: fd
+        };
 
-        if (productsPictureRef.value) {
-            productsPictureRef.value.value = '';
-        }
-
-        shopStore.productsPage = 1;
-    } else {
-        console.error('Ошибка:', result.error);
-        alert('Не удалось добавить товар. Проверь консоль браузера.');
+        showOtpModal.value = true;
+        return;
     }
+
+    await submitProductAdd(fd);
 }
 
 function onRemoveClick(product) {
@@ -166,6 +187,16 @@ function onGalleryFileChange() {
 
 function onRemoveGalleryImage(image) {
   shopStore.removeGalleryImage(image);
+}
+
+async function onOtpSuccess() {
+    if (pendingAction.value?.type === 'add') {
+        const fd = pendingAction.value.formData;
+
+        pendingAction.value = null;
+
+        await submitProductAdd(fd);
+    }
 }
 </script>
 
@@ -447,4 +478,12 @@ function onRemoveGalleryImage(image) {
       </div>
     </div>
   </div>
+
+  <OtpModal
+    v-if="isManager"
+    v-model="showOtpModal"
+    title="Подтверждение добавления товара"
+    @success="onOtpSuccess"
+/>
+
 </template>
