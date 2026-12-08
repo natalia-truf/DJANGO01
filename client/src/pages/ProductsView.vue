@@ -169,6 +169,16 @@ function onProductEditClick(product) {
   productToEdit.value = { ...product };
 }
 
+async function submitProductUpdate(productId, fd) {
+    const result = await shopStore.updateProduct(productId, fd);
+
+    if (result.success) {
+        alert('Товар успешно обновлён!');
+    } else {
+        console.error('Ошибка обновления товара:', result.error);
+        alert('Не удалось обновить товар.');
+    }
+}
 
 async function onUpdateProduct() {
     const fd = new FormData();
@@ -202,17 +212,7 @@ async function onUpdateProduct() {
         return;
     }
 
-    const result = await shopStore.updateProduct(
-        productToEdit.value.id,
-        fd
-    );
-
-    if (result.success) {
-        alert('Товар успешно обновлён!');
-    } else {
-        console.error('Ошибка обновления товара:', result.error);
-        alert('Не удалось обновить товар.');
-    }
+    await submitProductUpdate(productToEdit.value.id, fd);
 }
 
 
@@ -224,16 +224,43 @@ function onOpenAlbum(product) {
   selectedProductForAlbum.value = product;
 }
 
-function onGalleryFileChange() {
-  if (!galleryPictureRef.value?.files[0]) return;
-  const fd = new FormData();
-  fd.append('picture', galleryPictureRef.value.files[0]);
-  fd.append('product', selectedProductForAlbum.value.id);
-  shopStore.addGalleryImage(fd, selectedProductForAlbum.value);
+async function onGalleryFileChange() {
+    if (!galleryPictureRef.value?.files[0]) return;
+
+    const fd = new FormData();
+    fd.append('picture', galleryPictureRef.value.files[0]);
+    fd.append('product', selectedProductForAlbum.value.id);
+
+    const otpIsValid = await profileStore.checkOtpStatus();
+
+    if (!otpIsValid) {
+        pendingAction.value = {
+            type: 'gallery-add',
+            formData: fd
+        };
+
+        showOtpModal.value = true;
+        return;
+    }
+
+    await shopStore.addGalleryImage(fd);
+    galleryPictureRef.value.value = '';
 }
 
-function onRemoveGalleryImage(image) {
-  shopStore.removeGalleryImage(image);
+async function onRemoveGalleryImage(image) {
+    const otpIsValid = await profileStore.checkOtpStatus();
+
+    if (!otpIsValid) {
+        pendingAction.value = {
+            type: 'gallery-delete',
+            image: image
+        };
+
+        showOtpModal.value = true;
+        return;
+    }
+
+    await shopStore.removeGalleryImage(image);
 }
 
 
@@ -247,23 +274,20 @@ async function onOtpSuccess() {
     if (action.type === 'add') {
         await submitProductAdd(action.formData);
 
-        } else if (action.type === 'update') {
-            const result = await shopStore.updateProduct(
-                action.productId,
-                action.formData
-            );
+    } else if (action.type === 'update') {
+        await submitProductUpdate(action.productId, action.formData);
 
-            if (result.success) {
-                alert('Товар успешно обновлён!');
-            } else {
-                console.error('Ошибка обновления товара:', result.error);
-                alert('Не удалось обновить товар.');
-            }
+    } else if (action.type === 'delete') {
+        await shopStore.removeProduct(action.productId);
 
-        } else if (action.type === 'delete') {
-            await shopStore.removeProduct(action.productId);
-        }
+    } else if (action.type === 'gallery-add') {
+        await shopStore.addGalleryImage(action.formData);
+        galleryPictureRef.value.value = '';
+
+    } else if (action.type === 'gallery-delete') {
+        await shopStore.removeGalleryImage(action.image);
     }
+}
 </script>
 
 <template>
@@ -494,8 +518,8 @@ async function onOtpSuccess() {
         </div>
       </div></div>
     </div>
-
-    <div class="modal fade" id="albumModal" tabindex="-1">
+<div class="modal fade" id="albumModal" tabindex="-1" data-bs-focus="false">
+    
       <div class="modal-dialog modal-lg">
         <div class="modal-content">
           <div class="modal-header">

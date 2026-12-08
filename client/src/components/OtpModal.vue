@@ -70,7 +70,7 @@ watch(isOpen, (val) => {
 </script>
 
 <template>
-  <div v-if="isOpen" class="modal fade show d-block" tabindex="-1" @click.self="closeModal">
+  <div v-if="isOpen" class="modal show d-block" tabindex="-1" style="z-index: 1060;" @click.self="closeModal">
     <div class="modal-dialog">
       <div class="modal-content">
         <div class="modal-header">
@@ -131,5 +131,5 @@ watch(isOpen, (val) => {
     </div>
   </div>
   
-  <div v-if="isOpen" class="modal-backdrop fade show"></div>
+  <div v-if="isOpen" class="modal-backdrop fade show" style="z-index: 1055;"></div>
 </template>

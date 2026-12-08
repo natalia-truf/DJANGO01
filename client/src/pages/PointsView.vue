@@ -22,25 +22,21 @@ watch(() => shopStore.pointsPage, () => {
   shopStore.fetchPoints();
 });
 
-const uniquePointsByName = computed(() => {
+function getUniquePoints(field) {
   const seen = new Set();
-  return shopStore.allPoints.filter(p => {
-    const name = String(p.name).toLowerCase().trim();
-    if (seen.has(name)) return false;
-    seen.add(name);
-    return true;
-  });
-});
 
-const uniquePointsByAddress = computed(() => {
-  const seen = new Set();
-  return shopStore.allPoints.filter(p => {
-    const address = String(p.address).toLowerCase().trim();
-    if (seen.has(address)) return false;
-    seen.add(address);
+  return shopStore.allPoints.filter(point => {
+    const value = String(point[field]).toLowerCase().trim();
+
+    if (seen.has(value)) return false;
+
+    seen.add(value);
     return true;
   });
-});
+}
+
+const uniquePointsByName = computed(() => getUniquePoints('name'));
+const uniquePointsByAddress = computed(() => getUniquePoints('address'));
 
 const nameFilterSearch = ref('');
 const nameFilterOpen = ref(false);
@@ -67,15 +63,6 @@ function clearFilterName() {
   shopStore.fetchPoints();
 }
 
-const addressFilterSearch = ref('');
-const addressFilterOpen = ref(false);
-
-const filteredPointsByAddress = computed(() => {
-  const q = addressFilterSearch.value.toLowerCase();
-  if (!q) return uniquePointsByAddress.value;
-  return uniquePointsByAddress.value.filter(p => p.address.toLowerCase().includes(q));
-});
-
 function selectFilterAddress(p) {
   shopStore.pointsFilter.address = p.address;
   addressFilterSearch.value = p.address;
@@ -91,6 +78,15 @@ function clearFilterAddress() {
   shopStore.pointsPage = 1;
   shopStore.fetchPoints();
 }
+
+const addressFilterSearch = ref('');
+const addressFilterOpen = ref(false);
+
+const filteredPointsByAddress = computed(() => {
+  const q = addressFilterSearch.value.toLowerCase();
+  if (!q) return uniquePointsByAddress.value;
+  return uniquePointsByAddress.value.filter(p => p.address.toLowerCase().includes(q));
+});
 
 async function onPointAdd() {
   await shopStore.addPoint({ ...pointToAdd.value });
@@ -172,7 +168,7 @@ function onUpdatePoint() {
             :key="p.id" 
             class="px-3 py-2" 
             style="cursor: pointer;" 
-            @mousedown.prevent="selectFilterName(p)" 
+           @mousedown.prevent="selectFilterName(p)"
             :class="{ 'bg-primary text-white': shopStore.pointsFilter.name === p.name }"
           >
             {{ p.name }}
@@ -205,7 +201,7 @@ function onUpdatePoint() {
             :key="p.id" 
             class="px-3 py-2" 
             style="cursor: pointer;" 
-            @mousedown.prevent="selectFilterAddress(p)" 
+            @mousedown.prevent="selectFilterAddress(p)"
             :class="{ 'bg-primary text-white': shopStore.pointsFilter.address === p.address }"
           >
             {{ p.address }}

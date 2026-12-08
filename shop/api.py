@@ -3,7 +3,6 @@ from rest_framework import mixins
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework import serializers
-from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import IsAuthenticated, AllowAny
 from shop.permissions import IsManager, TotpRequired, is_manager
 from django.utils import timezone
@@ -28,7 +27,7 @@ from io import BytesIO
 from shop.models import Product, Category, Supplier, PointOfSale, Order, ProductImage, Profile
 from shop.serializers import (
     ProductSerializer, CategorySerializer, SupplierSerializer,
-    PointOfSaleSerializer, OrderSerializer, ProductImageSerializer, ProfileSerializer
+    PointOfSaleSerializer, OrderSerializer, ProductImageSerializer,
 )
 
 class CustomPagination(PageNumberPagination):
@@ -51,12 +50,6 @@ class OrderStatsSerializer(serializers.Serializer):
 
 class CountStatsSerializer(serializers.Serializer):
     count = serializers.IntegerField()
-
-
-def is_admin_or_seller(user):
-    return is_manager(user)
-
-
 
 class CategoryViewSet(GenericViewSet, mixins.ListModelMixin, mixins.CreateModelMixin,
                       mixins.RetrieveModelMixin, mixins.UpdateModelMixin, mixins.DestroyModelMixin):
@@ -87,9 +80,6 @@ class CategoryViewSet(GenericViewSet, mixins.ListModelMixin, mixins.CreateModelM
         stats = Category.objects.aggregate(count=Count("id"))
         serializer = CountStatsSerializer(instance=stats)
         return Response(serializer.data)
-
-
-
 
 class SupplierViewSet(GenericViewSet, mixins.ListModelMixin, mixins.CreateModelMixin,
                       mixins.RetrieveModelMixin, mixins.UpdateModelMixin, mixins.DestroyModelMixin):
@@ -252,13 +242,7 @@ class OrderViewSet(GenericViewSet, mixins.ListModelMixin, mixins.CreateModelMixi
     pagination_class = CustomPagination
 
     def get_permissions(self):
-        if self.action in ['list', 'retrieve', 'create']:
-            return [IsAuthenticated()]
-
-        if self.action == 'get_stats':
-            return [IsAuthenticated()]
-
-        if self.action == 'export_excel':
+        if self.action in ['list', 'retrieve', 'create', 'get_stats', 'export_excel']:
             return [IsAuthenticated()]
 
         if self.action in ['update', 'partial_update', 'destroy']:
@@ -434,7 +418,6 @@ class UserProfileViewSet(GenericViewSet):
             )
 
         user = User.objects.create_user(username=username, password=password)
-        Profile.objects.update_or_create(user=user, defaults={'role': 'buyer'})
 
         django_login(request, user)
         get_token(request)
@@ -549,4 +532,3 @@ class UserProfileViewSet(GenericViewSet):
         request.session.save()
 
         return Response({'success': True})
-

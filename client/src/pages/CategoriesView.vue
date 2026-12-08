@@ -13,6 +13,8 @@ const isManager = computed(() => {
 
 const categoryToAdd = ref({});
 const categoryToEdit = ref({});
+const showOtpModal = ref(false);
+const pendingAction = ref(null);
 const categoriesPictureRef = ref();
 const categoryEditPictureRef = ref();
 const viewImageUrl = ref();

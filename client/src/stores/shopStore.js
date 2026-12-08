@@ -131,34 +131,28 @@ async function updateProduct(id, formData) {
         const r = await axios.get("/api/categories/stats/");
         categoriesStats.value = r.data;
     }
-    async function addCategory(formData) {
-        await axios.post("/api/categories/", formData);
 
+    async function refreshCategories() {
         await Promise.all([
             fetchCategories(),
             fetchCategoriesStats(),
             fetchAllCategories()
         ]);
+    }
+
+        async function addCategory(formData) {
+        await axios.post('/api/categories/', formData);
+        await refreshCategories();
     }
 
     async function removeCategory(id) {
         await axios.delete(`/api/categories/${id}/`);
-
-        await Promise.all([
-            fetchCategories(),
-            fetchCategoriesStats(),
-            fetchAllCategories()
-        ]);
+        await refreshCategories();
     }
 
     async function updateCategory(id, formData) {
         await axios.put(`/api/categories/${id}/`, formData);
-
-        await Promise.all([
-            fetchCategories(),
-            fetchCategoriesStats(),
-            fetchAllCategories()
-        ]);
+        await refreshCategories();
     }
 
     async function fetchSuppliers() {
@@ -176,34 +170,28 @@ async function updateProduct(id, formData) {
         const r = await axios.get("/api/suppliers/stats/");
         suppliersStats.value = r.data;
     }
-    async function addSupplier(formData) {
-        await axios.post('/api/suppliers/', formData);
 
+    async function refreshSuppliers() {
         await Promise.all([
             fetchSuppliers(),
             fetchSuppliersStats(),
             fetchAllSuppliers()
         ]);
+    }
+
+    async function addSupplier(formData) {
+        await axios.post('/api/suppliers/', formData);
+        await refreshSuppliers();
     }
 
     async function removeSupplier(id) {
         await axios.delete(`/api/suppliers/${id}/`);
-
-        await Promise.all([
-            fetchSuppliers(),
-            fetchSuppliersStats(),
-            fetchAllSuppliers()
-        ]);
+        await refreshSuppliers();
     }
 
     async function updateSupplier(id, formData) {
         await axios.put(`/api/suppliers/${id}/`, formData);
-
-        await Promise.all([
-            fetchSuppliers(),
-            fetchSuppliersStats(),
-            fetchAllSuppliers()
-        ]);
+        await refreshSuppliers();
     }
 
     async function fetchPoints() {
@@ -353,7 +341,7 @@ async function updateProduct(id, formData) {
         lastInitializedKey = key;
     }
 
-    async function addGalleryImage(formData, product) {
+    async function addGalleryImage(formData) {
         await axios.post("/api/productimages/", formData);
         await fetchProducts();
     }

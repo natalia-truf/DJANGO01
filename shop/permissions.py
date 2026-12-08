@@ -25,20 +25,6 @@ class IsManager(BasePermission):
     def has_permission(self, request, view):
         return is_manager(request.user)
 
-
-class IsManagerOrReadOnly(BasePermission):
-    """Просмотр доступен всем, изменение — только менеджерам."""
-
-    message = 'Изменять данные могут только продавцы и администраторы.'
-
-    def has_permission(self, request, view):
-        if request.method in SAFE_METHODS:
-            return True
-
-        return is_manager(request.user)
-
-
-
 class TotpRequired(BasePermission):
     message = 'Необходимо пройти дополнительную OTP-аутентификацию.'
 

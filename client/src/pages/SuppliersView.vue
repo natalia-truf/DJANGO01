@@ -2,6 +2,7 @@
 import useShopStore from '@/stores/shopStore';
 import useProfileStore from '@/stores/profileStore';
 import { ref, computed, watch } from 'vue';
+import OtpModal from '@/components/OtpModal.vue';
 
 const shopStore = useShopStore();
 const profileStore = useProfileStore();
@@ -13,6 +14,8 @@ const isManager = computed(() => {
 
 const supplierToAdd = ref({});
 const supplierToEdit = ref({});
+const showOtpModal = ref(false);
+const pendingAction = ref(null);
 
 const pagesCount = computed(() => {
   return Math.trunc(shopStore.suppliersTotalCount / shopStore.pageItemsCount) + 1;
@@ -66,22 +69,65 @@ function clearFilterPhone() {
   shopStore.fetchSuppliers();
 }
 
-async function onSupplierAdd() {
-  await shopStore.addSupplier({ ...supplierToAdd.value });
-  supplierToAdd.value = {};
-  shopStore.suppliersPage = 1;
+async function submitSupplierAction(action) {
+  if (action.type === 'add') {
+    await shopStore.addSupplier(action.data);
+    supplierToAdd.value = {};
+    shopStore.suppliersPage = 1;
+
+  } else if (action.type === 'update') {
+    await shopStore.updateSupplier(action.supplierId, action.data);
+
+  } else if (action.type === 'delete') {
+    await shopStore.removeSupplier(action.supplierId);
+  }
 }
 
-function onRemoveClick(supplier) {
-  shopStore.removeSupplier(supplier.id);
+async function runSupplierAction(action) {
+  const otpIsValid = await profileStore.checkOtpStatus();
+
+  if (!otpIsValid) {
+    pendingAction.value = action;
+    showOtpModal.value = true;
+    return;
+  }
+
+  await submitSupplierAction(action);
+}
+
+async function onSupplierAdd() {
+  await runSupplierAction({
+    type: 'add',
+    data: { ...supplierToAdd.value }
+  });
+}
+
+async function onRemoveClick(supplier) {
+  await runSupplierAction({
+    type: 'delete',
+    supplierId: supplier.id
+  });
 }
 
 function onSupplierEditClick(supplier) {
   supplierToEdit.value = { ...supplier };
 }
 
-function onUpdateSupplier() {
-  shopStore.updateSupplier(supplierToEdit.value.id, { ...supplierToEdit.value });
+async function onUpdateSupplier() {
+  await runSupplierAction({
+    type: 'update',
+    supplierId: supplierToEdit.value.id,
+    data: { ...supplierToEdit.value }
+  });
+}
+
+async function onOtpSuccess() {
+  if (!pendingAction.value) return;
+
+  const action = pendingAction.value;
+  pendingAction.value = null;
+
+  await submitSupplierAction(action);
 }
 </script>
 
@@ -210,4 +256,10 @@ function onUpdateSupplier() {
       </div></div>
     </div>
   </div>
+  <OtpModal
+    v-if="isManager"
+    v-model="showOtpModal"
+    title="Подтверждение действия с поставщиком"
+    @success="onOtpSuccess"
+  />
 </template>

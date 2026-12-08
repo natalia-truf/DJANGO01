@@ -1,14 +1,5 @@
 from rest_framework import serializers
-from shop.models import Product, Category, Supplier, PointOfSale, Order, ProductImage, Profile
-
-
-class ProfileSerializer(serializers.ModelSerializer):
-    username = serializers.CharField(source='user.username', read_only=True)
-
-    class Meta:
-        model = Profile
-        fields = ['id', 'username', 'role']
-
+from shop.models import Product, Category, Supplier, PointOfSale, Order, ProductImage
 
 class CategorySerializer(serializers.ModelSerializer):
     class Meta:

@@ -25,21 +25,9 @@ class SuperuserOnlyAdminSite(admin.AdminSite):
 
 admin_site = SuperuserOnlyAdminSite(name='admin')
 
-
-@admin.register(Category, site=admin_site)
-class CategoryAdmin(admin.ModelAdmin):
-    pass
-
-
-@admin.register(Supplier, site=admin_site)
-class SupplierAdmin(admin.ModelAdmin):
-    pass
-
-
-@admin.register(PointOfSale, site=admin_site)
-class PointOfSaleAdmin(admin.ModelAdmin):
-    pass
-
+admin_site.register(Category)
+admin_site.register(Supplier)
+admin_site.register(PointOfSale)
 
 @admin.register(Product, site=admin_site)
 class ProductAdmin(admin.ModelAdmin):

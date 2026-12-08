@@ -33,6 +33,16 @@ const useProfileStore = defineStore('profileStore', () => {
         isLoaded.value = true;
     }
 
+    async function initializeShop() {
+        const shopStore = useShopStore();
+
+        await shopStore.initializeForUser({
+            isAuthenticated: isAuthenticated.value,
+            role: userRole.value,
+            isSuperuser: isSuperuser.value
+        });
+    }
+
     async function login(username, password) {
         const r = await axios.post('/api/profile/login/', {
             username,
@@ -41,14 +51,7 @@ const useProfileStore = defineStore('profileStore', () => {
 
         if (r.data.success) {
             await fetchMe();
-
-            const shopStore = useShopStore();
-
-            await shopStore.initializeForUser({
-                isAuthenticated: isAuthenticated.value,
-                role: userRole.value,
-                isSuperuser: isSuperuser.value
-            });
+            await initializeShop();
         }
 
         return r.data.success;
@@ -62,14 +65,7 @@ const useProfileStore = defineStore('profileStore', () => {
 
         if (r.data.success) {
             await fetchMe();
-
-            const shopStore = useShopStore();
-
-            await shopStore.initializeForUser({
-                isAuthenticated: isAuthenticated.value,
-                role: userRole.value,
-                isSuperuser: isSuperuser.value
-            });
+            await initializeShop();
         }
 
         return r.data;
