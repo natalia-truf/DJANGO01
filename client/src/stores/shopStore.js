@@ -3,6 +3,25 @@ import { defineStore } from "pinia";
 import { ref } from "vue";
 import axios from "axios";
 
+import { notify } from "@kyvg/vue3-notification";
+
+function showError(error) {
+    const data = error.response?.data;
+
+    if (data) {
+        const message = Object.values(data).flat().join(' ');
+        notify({
+            type: 'error',
+            text: message
+        });
+    } else {
+        notify({
+            type: 'error',
+            text: 'Произошла ошибка. Попробуйте ещё раз.'
+        });
+    }
+}
+
 const useShopStore = defineStore("ShopStore", () => {
     let lastInitializedKey = null;
 
@@ -109,30 +128,48 @@ const useShopStore = defineStore("ShopStore", () => {
     }
 
     async function addProduct(formData) {
-        const response = await axios.post('/api/products/', formData);
-        await refreshProducts();
+        return axios.post('/api/products/', formData)
+            .then(async response => {
+                await refreshProducts();
 
-        return {
-            success: true,
-            data: response.data
-        };
+                return {
+                    success: true,
+                    data: response.data
+                };
+            }, error => {
+                showError(error);
+
+                return {
+                    success: false
+                };
+            });
     }
 
     async function removeProduct(id) {
-        await axios.delete(`/api/products/${id}/`);
-        await refreshProducts();
-    }
+    return axios.delete(`/api/products/${id}/`)
+        .then(async () => {
+            await refreshProducts();
+            return { success: true };
+        }, error => {
+            showError(error);
+            return { success: false };
+        });
+}
 
-    async function updateProduct(id, formData) {
-        const response = await axios.put(`/api/products/${id}/`, formData);
-        await refreshProducts();
+async function updateProduct(id, formData) {
+    return axios.put(`/api/products/${id}/`, formData)
+        .then(async response => {
+            await refreshProducts();
 
-        return {
-            success: true,
-            data: response.data
-        };
-    }
-
+            return {
+                success: true,
+                data: response.data
+            };
+        }, error => {
+            showError(error);
+            return { success: false };
+        });
+}
     async function fetchCategories() {
         const r = await axios.get("/api/categories/", {
             params: { name: categoriesFilter.value.name }
@@ -155,18 +192,36 @@ const useShopStore = defineStore("ShopStore", () => {
     }
 
     async function addCategory(formData) {
-        await axios.post('/api/categories/', formData);
-        await refreshCategories();
+        return axios.post('/api/categories/', formData)
+            .then(async () => {
+                await refreshCategories();
+                return { success: true };
+            }, error => {
+                showError(error);
+                return { success: false };
+            });
     }
 
     async function removeCategory(id) {
-        await axios.delete(`/api/categories/${id}/`);
-        await refreshCategories();
+        return axios.delete(`/api/categories/${id}/`)
+            .then(async () => {
+                await refreshCategories();
+                return { success: true };
+            }, error => {
+                showError(error);
+                return { success: false };
+            });
     }
 
     async function updateCategory(id, formData) {
-        await axios.put(`/api/categories/${id}/`, formData);
-        await refreshCategories();
+        return axios.put(`/api/categories/${id}/`, formData)
+            .then(async () => {
+                await refreshCategories();
+                return { success: true };
+            }, error => {
+                showError(error);
+                return { success: false };
+            });
     }
 
     async function fetchSuppliers() {
@@ -196,18 +251,36 @@ const useShopStore = defineStore("ShopStore", () => {
     }
 
     async function addSupplier(formData) {
-        await axios.post('/api/suppliers/', formData);
-        await refreshSuppliers();
+        return axios.post('/api/suppliers/', formData)
+            .then(async () => {
+                await refreshSuppliers();
+                return { success: true };
+            }, error => {
+                showError(error);
+                return { success: false };
+            });
     }
 
     async function removeSupplier(id) {
-        await axios.delete(`/api/suppliers/${id}/`);
-        await refreshSuppliers();
+        return axios.delete(`/api/suppliers/${id}/`)
+            .then(async () => {
+                await refreshSuppliers();
+                return { success: true };
+            }, error => {
+                showError(error);
+                return { success: false };
+            });
     }
 
     async function updateSupplier(id, formData) {
-        await axios.put(`/api/suppliers/${id}/`, formData);
-        await refreshSuppliers();
+        return axios.put(`/api/suppliers/${id}/`, formData)
+            .then(async () => {
+                await refreshSuppliers();
+                return { success: true };
+            }, error => {
+                showError(error);
+                return { success: false };
+            });
     }
 
     async function fetchPoints() {
@@ -237,18 +310,36 @@ const useShopStore = defineStore("ShopStore", () => {
     }
 
     async function addPoint(formData) {
-        await axios.post('/api/points/', formData);
-        await refreshPoints();
+        return axios.post('/api/points/', formData)
+            .then(async () => {
+                await refreshPoints();
+                return { success: true };
+            }, error => {
+                showError(error);
+                return { success: false };
+            });
     }
 
     async function removePoint(id) {
-        await axios.delete(`/api/points/${id}/`);
-        await refreshPoints();
+        return axios.delete(`/api/points/${id}/`)
+            .then(async () => {
+                await refreshPoints();
+                return { success: true };
+            }, error => {
+                showError(error);
+                return { success: false };
+            });
     }
 
     async function updatePoint(id, formData) {
-        await axios.put(`/api/points/${id}/`, formData);
-        await refreshPoints();
+        return axios.put(`/api/points/${id}/`, formData)
+            .then(async () => {
+                await refreshPoints();
+                return { success: true };
+            }, error => {
+                showError(error);
+                return { success: false };
+            });
     }
 
     async function fetchOrders() {
@@ -299,18 +390,42 @@ const useShopStore = defineStore("ShopStore", () => {
     }
 
     async function addOrder(formData) {
-        await axios.post('/api/orders/', formData);
-        await refreshOrders();
-    }
+    return axios.post('/api/orders/', formData)
+        .then(async () => {
+            await refreshOrders();
+
+            return {
+                success: true
+            };
+        }, error => {
+            showError(error);
+
+            return {
+                success: false
+            };
+        });
+}
 
     async function removeOrder(id) {
-        await axios.delete(`/api/orders/${id}/`);
-        await refreshOrders();
+        return axios.delete(`/api/orders/${id}/`)
+            .then(async () => {
+                await refreshOrders();
+                return { success: true };
+            }, error => {
+                showError(error);
+                return { success: false };
+            });
     }
 
     async function updateOrder(id, formData) {
-        await axios.put(`/api/orders/${id}/`, formData);
-        await refreshOrders();
+        return axios.put(`/api/orders/${id}/`, formData)
+            .then(async () => {
+                await refreshOrders();
+                return { success: true };
+            }, error => {
+                showError(error);
+                return { success: false };
+            });
     }
 
     async function initializeForUser({
@@ -371,13 +486,25 @@ const useShopStore = defineStore("ShopStore", () => {
     }
 
     async function addGalleryImage(formData) {
-        await axios.post("/api/productimages/", formData);
-        await fetchProducts();
+        return axios.post("/api/productimages/", formData)
+            .then(async () => {
+                await refreshProducts();
+                return { success: true };
+            }, error => {
+                showError(error);
+                return { success: false };
+            });
     }
 
     async function removeGalleryImage(image) {
-        await axios.delete(`/api/productimages/${image.id}/`);
-        await fetchProducts();
+        return axios.delete(`/api/productimages/${image.id}/`)
+            .then(async () => {
+                await refreshProducts();
+                return { success: true };
+            }, error => {
+                showError(error);
+                return { success: false };
+            });
     }
 
     return {

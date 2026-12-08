@@ -489,14 +489,6 @@ class UserProfileViewSet(GenericViewSet):
             session.pop('totp_user_id', None)
 
         return Response({'otp_good': otp_good})
-
-    @action(
-        detail=False,
-        url_path='otp-required',
-        permission_classes=[TotpRequired]
-    )
-    def page_with_otp_required(self, request, *args, **kwargs):
-        return Response({'success': True})
     
     @action(detail=False, url_path="otp-setup", methods=['POST'])
     def otp_setup(self, request, *args, **kwargs):

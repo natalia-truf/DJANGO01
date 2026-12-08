@@ -4,6 +4,7 @@ import useProfileStore from '@/stores/profileStore';
 import { ref, computed, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import OtpModal from '@/components/OtpModal.vue';
+import { Modal } from 'bootstrap';
 
 const shopStore = useShopStore();
 const profileStore = useProfileStore();
@@ -76,17 +77,20 @@ function clearFilterPhone() {
 }
 
 async function submitSupplierAction(action) {
-  if (action.type === 'add') {
-    await shopStore.addSupplier(action.data);
-    supplierToAdd.value = {};
-    shopStore.suppliersPage = 1;
+    if (action.type === 'add') {
+        const result = await shopStore.addSupplier(action.data);
 
-  } else if (action.type === 'update') {
-    await shopStore.updateSupplier(action.supplierId, action.data);
+        if (result.success) {
+            supplierToAdd.value = {};
+            shopStore.suppliersPage = 1;
+        }
 
-  } else if (action.type === 'delete') {
-    await shopStore.removeSupplier(action.supplierId);
-  }
+    } else if (action.type === 'update') {
+        await shopStore.updateSupplier(action.supplierId, action.data);
+
+    } else if (action.type === 'delete') {
+        await shopStore.removeSupplier(action.supplierId);
+    }
 }
 
 async function runSupplierAction(action) {
@@ -125,11 +129,25 @@ function onSupplierEditClick(supplier) {
 }
 
 async function onUpdateSupplier() {
-  await runSupplierAction({
-    type: 'update',
-    supplierId: supplierToEdit.value.id,
-    data: { ...supplierToEdit.value }
-  });
+    const action = {
+        type: 'update',
+        supplierId: supplierToEdit.value.id,
+        data: { ...supplierToEdit.value }
+    };
+
+    const modalElement = document.getElementById('editSupplierModal');
+
+    if (modalElement && modalElement.classList.contains('show')) {
+        const modalClosed = new Promise(resolve => {
+            modalElement.addEventListener('hidden.bs.modal', resolve, { once: true });
+        });
+
+        Modal.getOrCreateInstance(modalElement).hide();
+
+        await modalClosed;
+    }
+
+    await runSupplierAction(action);
 }
 
 async function onOtpSuccess() {
@@ -262,7 +280,9 @@ async function onOtpSuccess() {
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Закрыть</button>
-          <button type="button" class="btn btn-primary" data-bs-dismiss="modal" @click="onUpdateSupplier">Сохранить</button>
+          <button type="button" class="btn btn-primary" @click="onUpdateSupplier">
+              Сохранить
+          </button>
         </div>
       </div></div>
     </div>

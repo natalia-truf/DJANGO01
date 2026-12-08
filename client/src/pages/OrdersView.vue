@@ -5,6 +5,7 @@ import { ref, computed, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import axios from 'axios';
 import OtpModal from '@/components/OtpModal.vue';
+import { Modal } from 'bootstrap';
 
 const shopStore = useShopStore();
 const profileStore = useProfileStore();
@@ -148,47 +149,72 @@ function fetchOrdersFromFirstPage() {
     }
 }
 
-async function onOrderAdd() {
+async function checkOtpBeforeAction(action) {
     if (!profileStore.otpEnabled) {
         await router.push('/otp');
-        return;
+        return false;
     }
 
     const otpIsValid = await profileStore.checkOtpStatus();
 
     if (!otpIsValid) {
-        pendingAction.value = {
-            type: 'add',
-            order: { ...orderToAdd.value }
-        };
-
+        pendingAction.value = action;
         showOtpModal.value = true;
-        return;
+        return false;
     }
 
-    await shopStore.addOrder({ ...orderToAdd.value });
-    orderToAdd.value = {};
+    return true;
+}
+
+async function onOrderAdd() {
+    const order = { ...orderToAdd.value };
+
+    if (!await checkOtpBeforeAction({
+        type: 'add',
+        order
+    })) return;
+
+    const result = await shopStore.addOrder(order);
+
+    if (result.success) {
+        orderToAdd.value = {};
+    }
 }
 
 async function onRemoveClick(order) {
-    if (!profileStore.otpEnabled) {
-        await router.push('/otp');
-        return;
-    }
-
-    const otpIsValid = await profileStore.checkOtpStatus();
-
-    if (!otpIsValid) {
-        pendingAction.value = {
-            type: 'delete',
-            order
-        };
-
-        showOtpModal.value = true;
-        return;
-    }
+    if (!await checkOtpBeforeAction({
+        type: 'delete',
+        order
+    })) return;
 
     await shopStore.removeOrder(order.id);
+}
+
+async function onUpdateOrder() {
+    const order = { ...orderToEdit.value };
+
+    const modalElement = document.getElementById('editOrderModal');
+
+    if (modalElement && modalElement.classList.contains('show')) {
+        const modalClosed = new Promise(resolve => {
+            modalElement.addEventListener(
+                'hidden.bs.modal',
+                resolve,
+                { once: true }
+            );
+        });
+
+        Modal.getOrCreateInstance(modalElement).hide();
+
+        await modalClosed;
+    }
+
+    if (!await checkOtpBeforeAction({
+        type: 'update',
+        order
+    })) return;
+
+    await shopStore.updateOrder(order.id, order);
 }
 
 function onOrderEditClick(order) {
@@ -199,30 +225,6 @@ function onOrderEditClick(order) {
   };
 }
 
-async function onUpdateOrder() {
-    if (!profileStore.otpEnabled) {
-        await router.push('/otp');
-        return;
-    }
-
-    const otpIsValid = await profileStore.checkOtpStatus();
-
-    if (!otpIsValid) {
-        pendingAction.value = {
-            type: 'update'
-        };
-
-        showOtpModal.value = true;
-        return;
-    }
-
-    await shopStore.updateOrder(
-        orderToEdit.value.id,
-        { ...orderToEdit.value }
-    );
-}
-
-
 async function onOtpSuccess() {
     if (!pendingAction.value) return;
 
@@ -230,20 +232,22 @@ async function onOtpSuccess() {
     pendingAction.value = null;
 
     if (action.type === 'add') {
-        await shopStore.addOrder(action.order);
-        orderToAdd.value = {};
+        const result = await shopStore.addOrder(action.order);
+
+        if (result.success) {
+            orderToAdd.value = {};
+        }
 
     } else if (action.type === 'delete') {
         await shopStore.removeOrder(action.order.id);
 
     } else if (action.type === 'update') {
         await shopStore.updateOrder(
-            orderToEdit.value.id,
-            { ...orderToEdit.value }
+            action.order.id,
+            action.order
         );
     }
 }
-
 </script>
 
 <template>
@@ -427,7 +431,7 @@ async function onOtpSuccess() {
           </div>
           <div class="modal-footer">
             <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Закрыть</button>
-            <button type="button" class="btn btn-primary" data-bs-dismiss="modal" @click="onUpdateOrder">Сохранить</button>
+           <button type="button" class="btn btn-primary" @click="onUpdateOrder">Сохранить</button>
           </div>
         </div>
       </div>

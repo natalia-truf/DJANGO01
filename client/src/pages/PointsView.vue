@@ -4,6 +4,7 @@ import useProfileStore from '@/stores/profileStore';
 import { ref, computed, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import OtpModal from '@/components/OtpModal.vue';
+import { Modal } from 'bootstrap';
 
 const shopStore = useShopStore();
 const profileStore = useProfileStore();
@@ -99,9 +100,12 @@ const filteredPointsByAddress = computed(() => {
 
 async function submitPointAction(action) {
     if (action.type === 'add') {
-        await shopStore.addPoint(action.data);
-        pointToAdd.value = {};
-        shopStore.pointsPage = 1;
+        const result = await shopStore.addPoint(action.data);
+
+        if (result.success) {
+            pointToAdd.value = {};
+            shopStore.pointsPage = 1;
+        }
 
     } else if (action.type === 'update') {
         await shopStore.updatePoint(action.pointId, action.data);
@@ -147,11 +151,27 @@ function onPointEditClick(point) {
 }
 
 async function onUpdatePoint() {
-    await runPointAction({
+    const action = {
         type: 'update',
         pointId: pointToEdit.value.id,
         data: { ...pointToEdit.value }
-    });
+    };
+
+    const modalElement = document.getElementById('editPointModal');
+
+    if (modalElement && modalElement.classList.contains('show')) {
+        const modalClosed = new Promise(resolve => {
+            modalElement.addEventListener('hidden.bs.modal', resolve, { once: true });
+        });
+
+        modalElement.querySelector('.btn-close').focus();
+
+        Modal.getOrCreateInstance(modalElement).hide();
+
+        await modalClosed;
+    }
+
+    await runPointAction(action);
 }
 
 async function onOtpSuccess() {
@@ -344,7 +364,9 @@ async function onOtpSuccess() {
           </div>
           <div class="modal-footer">
             <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Закрыть</button>
-            <button type="button" class="btn btn-primary" data-bs-dismiss="modal" @click="onUpdatePoint">Сохранить</button>
+            <button type="button" class="btn btn-primary" @click="onUpdatePoint">
+                Сохранить
+            </button>
           </div>
         </div>
       </div>

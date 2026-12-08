@@ -166,9 +166,6 @@ async function submitProductAdd(fd) {
 
         shopStore.productsPage = 1;
         pendingAction.value = null;
-    } else {
-        console.error('Ошибка:', result.error);
-        alert('Не удалось добавить товар. Проверь консоль браузера.');
     }
 }
 
@@ -212,9 +209,6 @@ async function submitProductUpdate(productId, fd) {
 
     if (result.success) {
         alert('Товар успешно обновлён!');
-    } else {
-        console.error('Ошибка обновления товара:', result.error);
-        alert('Не удалось обновить товар.');
     }
 }
 
@@ -297,8 +291,11 @@ async function onOtpSuccess() {
         await shopStore.removeProduct(action.productId);
 
     } else if (action.type === 'gallery-add') {
-        await shopStore.addGalleryImage(action.formData);
-        galleryPictureRef.value.value = '';
+        const result = await shopStore.addGalleryImage(action.formData);
+
+        if (result.success) {
+            galleryPictureRef.value.value = '';
+        }
 
     } else if (action.type === 'gallery-delete') {
         await shopStore.removeGalleryImage(action.image);
