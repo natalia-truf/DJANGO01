@@ -5,6 +5,7 @@ import useProfileStore from '@/stores/profileStore';
 import { ref, computed } from 'vue';
 import { useRouter } from 'vue-router';
 import OtpModal from '@/components/OtpModal.vue';
+import { Modal } from 'bootstrap';
 
 const shopStore = useShopStore();
 const profileStore = useProfileStore();
@@ -47,9 +48,12 @@ async function checkOtpBeforeAction(action) {
 }
 
 async function submitCategoryAdd(formData) {
-    await shopStore.addCategory(formData);
-    categoryToAdd.value = {};
-    categoriesPictureRef.value.value = '';
+    const result = await shopStore.addCategory(formData);
+
+    if (result.success) {
+        categoryToAdd.value = {};
+        categoriesPictureRef.value.value = '';
+    }
 }
 
 async function onCategoryAdd() {
@@ -95,13 +99,27 @@ async function onUpdateCategory() {
 
     formData.set('name', categoryToEdit.value.name);
 
-    if (!await checkOtpBeforeAction({
+    const action = {
         type: 'update',
         categoryId: categoryToEdit.value.id,
         formData: formData
-    })) return;
+    };
 
-    await submitCategoryUpdate(categoryToEdit.value.id, formData);
+    const modalElement = document.getElementById('editCategoryModal');
+
+    if (modalElement && modalElement.classList.contains('show')) {
+        const modalClosed = new Promise(resolve => {
+            modalElement.addEventListener('hidden.bs.modal', resolve, { once: true });
+        });
+
+        Modal.getOrCreateInstance(modalElement).hide();
+
+        await modalClosed;
+    }
+
+    if (!await checkOtpBeforeAction(action)) return;
+
+    await submitCategoryUpdate(action.categoryId, action.formData);
 }
 
 async function onOtpSuccess() {
@@ -220,8 +238,7 @@ async function onOtpSuccess() {
                         <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
                             Закрыть
                         </button>
-                        <button type="button" class="btn btn-primary"
-                            data-bs-dismiss="modal" @click="onUpdateCategory">
+                        <button type="button" class="btn btn-primary" @click="onUpdateCategory">
                             Сохранить
                         </button>
                     </div>

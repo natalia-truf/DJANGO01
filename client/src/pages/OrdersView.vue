@@ -437,12 +437,10 @@ async function onOtpSuccess() {
       </div>
     </div>
 
-    <OtpModal 
-      v-if="isManager"
-      v-model="showOtpModal" 
-      title="Подтверждение действия"
-      @success="onOtpSuccess"
+    <OtpModal
+        v-model="showOtpModal"
+        title="Подтверждение действия"
+        @success="onOtpSuccess"
     />
-
   </div>
 </template>

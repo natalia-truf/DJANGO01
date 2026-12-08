@@ -231,13 +231,27 @@ async function onUpdateProduct() {
     );
     fd.set('description', productToEdit.value.description || '');
 
-    if (!await checkOtpBeforeAction({
+    const action = {
         type: 'update',
         productId: productToEdit.value.id,
         formData: fd
-    })) return;
+    };
 
-    await submitProductUpdate(productToEdit.value.id, fd);
+    const modalElement = document.getElementById('editProductModal');
+
+    if (modalElement && modalElement.classList.contains('show')) {
+        const modalClosed = new Promise(resolve => {
+            modalElement.addEventListener('hidden.bs.modal', resolve, { once: true });
+        });
+
+        Modal.getOrCreateInstance(modalElement).hide();
+
+        await modalClosed;
+    }
+
+    if (!await checkOtpBeforeAction(action)) return;
+
+    await submitProductUpdate(action.productId, action.formData);
 }
 
 
@@ -261,8 +275,11 @@ async function onGalleryFileChange() {
         formData: fd
     })) return;
 
-    await shopStore.addGalleryImage(fd);
-    galleryPictureRef.value.value = '';
+    const result = await shopStore.addGalleryImage(fd);
+
+    if (result.success) {
+        galleryPictureRef.value.value = '';
+    }
 }
 
 async function onRemoveGalleryImage(image) {
@@ -519,7 +536,7 @@ async function onOtpSuccess() {
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Закрыть</button>
-          <button type="button" class="btn btn-primary" data-bs-dismiss="modal" @click="onUpdateProduct">Сохранить</button>
+          <button type="button" class="btn btn-primary" @click="onUpdateProduct">Сохранить</button>
         </div>
       </div></div>
     </div>
