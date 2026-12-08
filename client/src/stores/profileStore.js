@@ -14,6 +14,8 @@ const useProfileStore = defineStore('profileStore', () => {
     const isSuperuser = ref(false);
     const otpEnabled = ref(false);
     const otpVerified = ref(false);
+    const otpQrCode = ref('');
+    const otpManualKey = ref('');
     const isLoaded = ref(false);
 
     async function fetchMe() {
@@ -28,6 +30,8 @@ const useProfileStore = defineStore('profileStore', () => {
 
         if (!authenticated) {
             otpVerified.value = false;
+            otpQrCode.value = '';
+            otpManualKey.value = '';
         }
 
         isLoaded.value = true;
@@ -57,22 +61,20 @@ const useProfileStore = defineStore('profileStore', () => {
         return r.data.success;
     }
 
-    
-async function register(username, password, role) {
-    const r = await axios.post('/api/profile/register/', {
-        username,
-        password,
-        role
-    });
+    async function register(username, password, role) {
+        const r = await axios.post('/api/profile/register/', {
+            username,
+            password,
+            role
+        });
 
-    if (r.data.success) {
-        await fetchMe();
-        await initializeShop();
+        if (r.data.success) {
+            await fetchMe();
+            await initializeShop();
+        }
+
+        return r.data;
     }
-
-    return r.data;
-}
-
 
     async function logout() {
         await axios.post('/api/profile/logout/');
@@ -83,6 +85,8 @@ async function register(username, password, role) {
         isSuperuser.value = false;
         otpEnabled.value = false;
         otpVerified.value = false;
+        otpQrCode.value = '';
+        otpManualKey.value = '';
         isLoaded.value = true;
 
         const shopStore = useShopStore();
@@ -120,17 +124,29 @@ async function register(username, password, role) {
         });
 
         if (r.data.qr_code) {
+            otpQrCode.value = r.data.qr_code;
+            otpManualKey.value = r.data.manual_key;
+        }
+
+        if (r.data.success) {
             otpEnabled.value = true;
+            otpVerified.value = true;
         }
 
         return r.data;
     }
 
-    async function disableOtp() {
-        await axios.post('/api/profile/otp-disable/');
+    async function disableOtp(code) {
+        const r = await axios.post('/api/profile/otp-disable/', {
+            key: code
+        });
 
-        otpEnabled.value = false;
-        otpVerified.value = false;
+        if (r.data.success) {
+            otpEnabled.value = false;
+            otpVerified.value = false;
+        }
+
+        return r.data.success;
     }
 
     return {
@@ -140,6 +156,8 @@ async function register(username, password, role) {
         isSuperuser,
         otpEnabled,
         otpVerified,
+        otpQrCode,
+        otpManualKey,
         isLoaded,
         fetchMe,
         login,

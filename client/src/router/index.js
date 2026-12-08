@@ -10,6 +10,7 @@ import { createRouter, createWebHistory } from 'vue-router'
 import useProfileStore from '@/stores/profileStore'
 import useShopStore from '@/stores/shopStore'
 import AccessDenied from '@/pages/AccessDenied.vue'
+import OtpView from '@/pages/OtpView.vue'
 
 const router = createRouter({
     history: createWebHistory(import.meta.env.BASE_URL),
@@ -19,6 +20,11 @@ const router = createRouter({
     routes: [
         { path: '/', component: MainPage },
         { path: '/login', component: LoginPage },
+        {
+            path: '/otp',
+            component: OtpView,
+            meta: { requiresAuth: true }
+        },
 
         { path: '/products', component: ProductsView },
         { path: '/categories', component: CategoriesView },

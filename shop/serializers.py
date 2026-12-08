@@ -35,6 +35,13 @@ class ProductSerializer(serializers.ModelSerializer):
         queryset=Supplier.objects.all(), source='supplier', write_only=True
     )
     images = ProductImageSerializer(many=True, read_only=True)
+    
+    def validate_price(self, value):
+        if value < 0:
+            raise serializers.ValidationError(
+                'Цена не может быть отрицательной.'
+            )
+        return value
 
     class Meta:
         model = Product

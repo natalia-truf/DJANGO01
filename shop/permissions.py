@@ -20,12 +20,19 @@ class IsManager(BasePermission):
         return is_manager(request.user)
 
 
+
+
 class TotpRequired(BasePermission):
     message = 'Необходимо пройти дополнительную OTP-аутентификацию.'
 
     def has_permission(self, request, view):
         if not request.user.is_authenticated:
             return False
+
+        profile = request.user.profile
+
+        if not profile.otp_enabled:
+            return True
 
         session = request.session
 

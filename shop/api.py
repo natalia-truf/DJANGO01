@@ -363,6 +363,8 @@ class UserProfileViewSet(GenericViewSet):
             'is_authenticated': request.user.is_authenticated
         })
 
+    
+    
     @action(detail=False, url_path="me", methods=['GET'], permission_classes=[])
     def get_me(self, request, *args, **kwargs):
         data = {
@@ -377,10 +379,12 @@ class UserProfileViewSet(GenericViewSet):
                 "id": request.user.id,
                 "is_superuser": request.user.is_superuser,
                 "role": profile.role,
-                "otp_enabled": bool(profile.otp_key),
+                "otp_enabled": profile.otp_enabled,
             })
 
         return Response(data)
+
+
 
     @action(detail=False, url_path="login", methods=['POST'], permission_classes=[])
     def login(self, request, *args, **kwargs):
@@ -433,6 +437,7 @@ class UserProfileViewSet(GenericViewSet):
         django_logout(request)
         return Response({'success': True})
 
+    
     @action(
         detail=False,
         url_path='otp-login',
@@ -442,10 +447,10 @@ class UserProfileViewSet(GenericViewSet):
     def otp_login(self, request, *args, **kwargs):
         profile, _ = Profile.objects.get_or_create(user=request.user)
 
-        if not profile.otp_key:
+        if not profile.otp_enabled:
             return Response({
                 'success': False,
-                'error': 'OTP не настроен'
+                'error': 'OTP отключён'
             })
 
         serializer = self.get_serializer(data=request.data)
@@ -461,6 +466,7 @@ class UserProfileViewSet(GenericViewSet):
             return Response({'success': True})
 
         return Response({'success': False})
+
 
     @action(detail=False, url_path='otp-status', methods=['GET'])
     def get_otp_status(self, request, *args, **kwargs):
@@ -486,20 +492,36 @@ class UserProfileViewSet(GenericViewSet):
     )
     def page_with_otp_required(self, request, *args, **kwargs):
         return Response({'success': True})
-
+    
     @action(detail=False, url_path="otp-setup", methods=['POST'])
     def otp_setup(self, request, *args, **kwargs):
         profile, _ = Profile.objects.get_or_create(user=request.user)
 
-        otp_key = pyotp.random_base32()
-        profile.otp_key = otp_key
-        profile.save()
+        if not profile.otp_key:
+            profile.otp_key = pyotp.random_base32()
+            profile.save()
 
-        request.session['totp_activated'] = False
-        request.session.pop('totp_timeout', None)
-        request.session.pop('totp_user_id', None)
+        key = request.data.get('key')
 
-        otp_uri = pyotp.totp.TOTP(otp_key).provisioning_uri(
+        if key:
+            totp = pyotp.TOTP(profile.otp_key)
+
+            if totp.verify(key, valid_window=1):
+                profile.otp_enabled = True
+                profile.save()
+
+                request.session['totp_user_id'] = request.user.id
+                request.session['totp_activated'] = True
+                request.session['totp_timeout'] = timezone.now().timestamp() + 600
+
+                return Response({'success': True})
+
+            return Response({
+                'success': False,
+                'error': 'Неверный OTP-код'
+            })
+
+        otp_uri = pyotp.totp.TOTP(profile.otp_key).provisioning_uri(
             name=request.user.username,
             issuer_name="Магазин"
         )
@@ -515,11 +537,9 @@ class UserProfileViewSet(GenericViewSet):
         qr_base64 = base64.b64encode(buffer.getvalue()).decode('utf-8')
 
         return Response({
-            'otp_key': otp_key,
             'qr_code': f'data:image/png;base64,{qr_base64}',
-            'manual_key': otp_key
+            'manual_key': profile.otp_key
         })
-
     
     @action(
         detail=False,
@@ -530,19 +550,18 @@ class UserProfileViewSet(GenericViewSet):
     def otp_disable(self, request, *args, **kwargs):
         profile, _ = Profile.objects.get_or_create(user=request.user)
 
-        if profile.otp_key:
-            serializer = self.get_serializer(data=request.data)
-            serializer.is_valid(raise_exception=True)
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
 
-            totp = pyotp.TOTP(profile.otp_key)
+        totp = pyotp.TOTP(profile.otp_key)
 
-            if not totp.verify(serializer.validated_data['key'], valid_window=1):
-                return Response({
-                    'success': False,
-                    'error': 'Неверный OTP-код'
-                }, status=400)
+        if not totp.verify(serializer.validated_data['key'], valid_window=1):
+            return Response({
+                'success': False,
+                'error': 'Неверный OTP-код'
+            })
 
-        profile.otp_key = ''
+        profile.otp_enabled = False
         profile.save()
 
         request.session['totp_activated'] = False
@@ -551,3 +570,4 @@ class UserProfileViewSet(GenericViewSet):
         request.session.save()
 
         return Response({'success': True})
+

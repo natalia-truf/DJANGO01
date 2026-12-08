@@ -73,6 +73,12 @@ async function onLogoutButtonClick() {
                             Заказы
                         </router-link>
                     </li>
+                    
+                    <li v-if="isAuthenticated" class="nav-item">
+                        <router-link class="nav-link" to="/otp">
+                            OTP
+                        </router-link>
+                    </li>
 
                     <li v-if="!isAuthenticated" class="nav-item">
                         <router-link class="nav-link" to="/login">
