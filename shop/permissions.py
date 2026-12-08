@@ -62,7 +62,3 @@ class TotpRequired(BasePermission):
 
         return True
 
-
-
-def is_admin_or_seller(user):
-    return is_manager(user)

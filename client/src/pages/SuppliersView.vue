@@ -66,9 +66,10 @@ function clearFilterPhone() {
   shopStore.fetchSuppliers();
 }
 
-function onSupplierAdd() {
-  shopStore.addSupplier({ ...supplierToAdd.value });
+async function onSupplierAdd() {
+  await shopStore.addSupplier({ ...supplierToAdd.value });
   supplierToAdd.value = {};
+  shopStore.suppliersPage = 1;
 }
 
 function onRemoveClick(supplier) {

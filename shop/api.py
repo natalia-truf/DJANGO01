@@ -93,7 +93,7 @@ class CategoryViewSet(GenericViewSet, mixins.ListModelMixin, mixins.CreateModelM
 
 class SupplierViewSet(GenericViewSet, mixins.ListModelMixin, mixins.CreateModelMixin,
                       mixins.RetrieveModelMixin, mixins.UpdateModelMixin, mixins.DestroyModelMixin):
-    queryset = Supplier.objects.all()
+    queryset = Supplier.objects.all().order_by('-id')
     serializer_class = SupplierSerializer
     pagination_class = CustomPagination
 
@@ -126,7 +126,7 @@ class SupplierViewSet(GenericViewSet, mixins.ListModelMixin, mixins.CreateModelM
 
 class PointOfSaleViewSet(GenericViewSet, mixins.ListModelMixin, mixins.CreateModelMixin,
                          mixins.RetrieveModelMixin, mixins.UpdateModelMixin, mixins.DestroyModelMixin):
-    queryset = PointOfSale.objects.all()
+    queryset = PointOfSale.objects.all().order_by('-id')
     serializer_class = PointOfSaleSerializer
     pagination_class = CustomPagination
 
@@ -273,7 +273,7 @@ class OrderViewSet(GenericViewSet, mixins.ListModelMixin, mixins.CreateModelMixi
         if not user.is_authenticated:
             return qs.none()
 
-        if not is_admin_or_seller(user):
+        if not is_manager(user):
             qs = qs.filter(user=user)
 
         qs = qs.annotate(

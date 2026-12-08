@@ -92,9 +92,10 @@ function clearFilterAddress() {
   shopStore.fetchPoints();
 }
 
-function onPointAdd() {
-  shopStore.addPoint({ ...pointToAdd.value });
+async function onPointAdd() {
+  await shopStore.addPoint({ ...pointToAdd.value });
   pointToAdd.value = {};
+  shopStore.pointsPage = 1;
 }
 
 function onRemoveClick(point) {
