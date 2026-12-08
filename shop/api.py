@@ -242,8 +242,11 @@ class OrderViewSet(GenericViewSet, mixins.ListModelMixin, mixins.CreateModelMixi
     pagination_class = CustomPagination
 
     def get_permissions(self):
-        if self.action in ['list', 'retrieve', 'create', 'get_stats', 'export_excel']:
+        if self.action in ['list', 'retrieve', 'get_stats', 'export_excel']:
             return [IsAuthenticated()]
+
+        if self.action == 'create':
+            return [IsAuthenticated(), TotpRequired()]
 
         if self.action in ['update', 'partial_update', 'destroy']:
             return [IsManager(), TotpRequired()]
@@ -470,10 +473,12 @@ class UserProfileViewSet(GenericViewSet):
 
     @action(detail=False, url_path='otp-status', methods=['GET'])
     def get_otp_status(self, request, *args, **kwargs):
+        profile = request.user.profile
         session = request.session
 
         otp_good = (
-            session.get('totp_user_id') == request.user.id
+            profile.otp_enabled
+            and session.get('totp_user_id') == request.user.id
             and session.get('totp_activated', False)
             and session.get('totp_timeout', 0) > timezone.now().timestamp()
         )
@@ -540,34 +545,5 @@ class UserProfileViewSet(GenericViewSet):
             'qr_code': f'data:image/png;base64,{qr_base64}',
             'manual_key': profile.otp_key
         })
-    
-    @action(
-        detail=False,
-        url_path="otp-disable",
-        methods=['POST'],
-        serializer_class=OTPSerializer
-    )
-    def otp_disable(self, request, *args, **kwargs):
-        profile, _ = Profile.objects.get_or_create(user=request.user)
 
-        serializer = self.get_serializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-
-        totp = pyotp.TOTP(profile.otp_key)
-
-        if not totp.verify(serializer.validated_data['key'], valid_window=1):
-            return Response({
-                'success': False,
-                'error': 'Неверный OTP-код'
-            })
-
-        profile.otp_enabled = False
-        profile.save()
-
-        request.session['totp_activated'] = False
-        request.session.pop('totp_timeout', None)
-        request.session.pop('totp_user_id', None)
-        request.session.save()
-
-        return Response({'success': True})
 

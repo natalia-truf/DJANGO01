@@ -12,11 +12,7 @@ const isLoading = ref(false);
 const isSetupMode = ref(false);
 
 onMounted(async () => {
-    if (profileStore.otpEnabled) {
-        if (!profileStore.otpQrCode) {
-            await profileStore.fetchMe();
-        }
-    } else {
+    if (!profileStore.otpEnabled) {
         isLoading.value = true;
 
         const data = await profileStore.setupOtp();
@@ -31,46 +27,19 @@ onMounted(async () => {
     }
 });
 
-async function onSetup() {
-    errorMessage.value = '';
-    successMessage.value = '';
-    isLoading.value = true;
-
-    const data = await profileStore.setupOtp();
-
-    if (data.qr_code) {
-        isSetupMode.value = true;
-    } else {
-        errorMessage.value = data.error || 'Не удалось создать QR-код.';
-    }
-
-    isLoading.value = false;
-}
-
 async function onSubmit() {
     errorMessage.value = '';
     successMessage.value = '';
     isLoading.value = true;
 
-    if (isSetupMode.value) {
-        const data = await profileStore.setupOtp(otpCode.value);
+    const data = await profileStore.setupOtp(otpCode.value);
 
-        if (data.success) {
-            isSetupMode.value = false;
-            successMessage.value = 'OTP успешно настроен.';
-            otpCode.value = '';
-        } else {
-            errorMessage.value = data.error || 'Неверный код. Попробуйте ещё раз.';
-        }
+    if (data.success) {
+        isSetupMode.value = false;
+        successMessage.value = 'OTP успешно настроен.';
+        otpCode.value = '';
     } else {
-        const success = await profileStore.disableOtp(otpCode.value);
-
-        if (success) {
-            successMessage.value = 'OTP отключён.';
-            otpCode.value = '';
-        } else {
-            errorMessage.value = 'Не удалось отключить OTP. Проверьте код.';
-        }
+        errorMessage.value = data.error || 'Неверный код. Попробуйте ещё раз.';
     }
 
     isLoading.value = false;
@@ -88,6 +57,7 @@ async function onSubmit() {
         <div v-else class="card p-4">
             <div v-if="isSetupMode">
                 <h5>Подключение OTP</h5>
+
                 <p>Отсканируйте QR-код в приложении Google Authenticator:</p>
 
                 <div class="text-center mb-3">
@@ -106,37 +76,7 @@ async function onSubmit() {
                 </div>
 
                 <p>Введите шестизначный код из приложения для подтверждения настройки.</p>
-            </div>
 
-            <div v-else-if="profileStore.otpEnabled">
-                <h5>OTP включён</h5>
-                <p>Для подтверждения защищённых действий используется одноразовый код.</p>
-
-                <p>Чтобы отключить OTP, введите текущий код из приложения.</p>
-            </div>
-
-            <div v-else>
-                <h5>OTP отключён</h5>
-                <p>Для защиты аккаунта можно настроить OTP.</p>
-
-                <button
-                    class="btn btn-primary"
-                    @click="onSetup"
-                    :disabled="isLoading"
-                >
-                    Настроить OTP
-                </button>
-            </div>
-
-            <div v-if="errorMessage" class="alert alert-danger mt-3">
-                {{ errorMessage }}
-            </div>
-
-            <div v-if="successMessage" class="alert alert-success mt-3">
-                {{ successMessage }}
-            </div>
-
-            <div v-if="isSetupMode || profileStore.otpEnabled" class="mt-3">
                 <input
                     v-model="otpCode"
                     type="text"
@@ -153,8 +93,21 @@ async function onSubmit() {
                     @click="onSubmit"
                     :disabled="isLoading || otpCode.length !== 6"
                 >
-                    {{ isLoading ? 'Проверка...' : (isSetupMode ? 'Подтвердить настройку' : 'Отключить OTP') }}
+                    {{ isLoading ? 'Проверка...' : 'Подтвердить настройку' }}
                 </button>
+            </div>
+
+            <div v-else-if="profileStore.otpEnabled">
+                <h5>OTP настроен</h5>
+                <p>Для подтверждения защищённых действий используется одноразовый код.</p>
+            </div>
+
+            <div v-if="errorMessage" class="alert alert-danger mt-3">
+                {{ errorMessage }}
+            </div>
+
+            <div v-if="successMessage" class="alert alert-success mt-3">
+                {{ successMessage }}
             </div>
         </div>
     </div>

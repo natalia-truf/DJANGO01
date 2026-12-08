@@ -99,6 +99,11 @@ const useProfileStore = defineStore('profileStore', () => {
     }
 
     async function checkOtpStatus() {
+        if (!otpEnabled.value) {
+            otpVerified.value = false;
+            return true;
+        }
+
         const r = await axios.get('/api/profile/otp-status/');
 
         otpVerified.value = r.data.otp_good;
@@ -136,19 +141,6 @@ const useProfileStore = defineStore('profileStore', () => {
         return r.data;
     }
 
-    async function disableOtp(code) {
-        const r = await axios.post('/api/profile/otp-disable/', {
-            key: code
-        });
-
-        if (r.data.success) {
-            otpEnabled.value = false;
-            otpVerified.value = false;
-        }
-
-        return r.data.success;
-    }
-
     return {
         isAuthenticated,
         userName,
@@ -165,8 +157,7 @@ const useProfileStore = defineStore('profileStore', () => {
         logout,
         checkOtpStatus,
         verifyOtp,
-        setupOtp,
-        disableOtp
+        setupOtp
     };
 });
 

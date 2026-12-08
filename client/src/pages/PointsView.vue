@@ -2,10 +2,12 @@
 import useShopStore from '@/stores/shopStore';
 import useProfileStore from '@/stores/profileStore';
 import { ref, computed, watch } from 'vue';
+import { useRouter } from 'vue-router';
 import OtpModal from '@/components/OtpModal.vue';
 
 const shopStore = useShopStore();
 const profileStore = useProfileStore();
+const router = useRouter();
 
 const isManager = computed(() => {
   return profileStore.isSuperuser ||
@@ -110,6 +112,11 @@ async function submitPointAction(action) {
 }
 
 async function runPointAction(action) {
+    if (!profileStore.otpEnabled) {
+        await router.push('/otp');
+        return;
+    }
+
     const otpIsValid = await profileStore.checkOtpStatus();
 
     if (!otpIsValid) {

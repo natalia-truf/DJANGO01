@@ -2,11 +2,13 @@
 import useShopStore from '@/stores/shopStore';
 import useProfileStore from '@/stores/profileStore';
 import { ref, computed, watch } from 'vue';
+import { useRouter } from 'vue-router';
 import axios from 'axios';
 import OtpModal from '@/components/OtpModal.vue';
 
 const shopStore = useShopStore();
 const profileStore = useProfileStore();
+const router = useRouter();
 
 const isManager = computed(() => {
   return profileStore.isSuperuser ||
@@ -147,6 +149,11 @@ function fetchOrdersFromFirstPage() {
 }
 
 async function onOrderAdd() {
+    if (!profileStore.otpEnabled) {
+        await router.push('/otp');
+        return;
+    }
+
     const otpIsValid = await profileStore.checkOtpStatus();
 
     if (!otpIsValid) {
@@ -163,8 +170,12 @@ async function onOrderAdd() {
     orderToAdd.value = {};
 }
 
-
 async function onRemoveClick(order) {
+    if (!profileStore.otpEnabled) {
+        await router.push('/otp');
+        return;
+    }
+
     const otpIsValid = await profileStore.checkOtpStatus();
 
     if (!otpIsValid) {
@@ -189,6 +200,11 @@ function onOrderEditClick(order) {
 }
 
 async function onUpdateOrder() {
+    if (!profileStore.otpEnabled) {
+        await router.push('/otp');
+        return;
+    }
+
     const otpIsValid = await profileStore.checkOtpStatus();
 
     if (!otpIsValid) {

@@ -3,9 +3,12 @@ import useShopStore from '@/stores/shopStore';
 import useProfileStore from '@/stores/profileStore';
 import { ref, computed, watch } from 'vue';
 import OtpModal from '@/components/OtpModal.vue';
+import { useRouter } from 'vue-router';
+import { Modal } from 'bootstrap';
 
 const shopStore = useShopStore();
 const profileStore = useProfileStore();
+const router = useRouter();
 
 const isManager = computed(() => {
     return profileStore.isSuperuser ||
@@ -103,7 +106,41 @@ function clearFilterCategory() {
   fetchProductsFromFirstPage();
 }
 
+
 async function checkOtpBeforeAction(action) {
+    if (!profileStore.otpEnabled) {
+        if (action.type === 'gallery-add' || action.type === 'gallery-delete') {
+            const albumElement = document.getElementById('albumModal');
+
+            if (albumElement && albumElement.classList.contains('show')) {
+                const modalClosed = new Promise(resolve => {
+                    albumElement.addEventListener(
+                        'hidden.bs.modal',
+                        resolve,
+                        { once: true }
+                    );
+                });
+
+                const albumModal = Modal.getOrCreateInstance(albumElement);
+                albumModal.hide();
+
+                await modalClosed;
+            }
+
+            // Убираем оставшееся затемнение Bootstrap
+            document.querySelectorAll('.modal-backdrop').forEach(backdrop => {
+                backdrop.remove();
+            });
+
+            document.body.classList.remove('modal-open');
+            document.body.style.removeProperty('overflow');
+            document.body.style.removeProperty('padding-right');
+        }
+
+        await router.push('/otp');
+        return false;
+    }
+
     const otpIsValid = await profileStore.checkOtpStatus();
 
     if (!otpIsValid) {
@@ -114,6 +151,7 @@ async function checkOtpBeforeAction(action) {
 
     return true;
 }
+
 
 async function submitProductAdd(fd) {
     const result = await shopStore.addProduct(fd);
@@ -156,8 +194,7 @@ async function onProductAdd() {
 }
 
 async function onRemoveClick(product) {
-    const otpIsValid = await profileStore.checkOtpStatus();
-
+    
     if (!await checkOtpBeforeAction({
         type: 'delete',
         productId: product.id
@@ -200,8 +237,6 @@ async function onUpdateProduct() {
     );
     fd.set('description', productToEdit.value.description || '');
 
-    const otpIsValid = await profileStore.checkOtpStatus();
-
     if (!await checkOtpBeforeAction({
         type: 'update',
         productId: productToEdit.value.id,
@@ -227,8 +262,6 @@ async function onGalleryFileChange() {
     fd.append('picture', galleryPictureRef.value.files[0]);
     fd.append('product', selectedProductForAlbum.value.id);
 
-    const otpIsValid = await profileStore.checkOtpStatus();
-
     if (!await checkOtpBeforeAction({
         type: 'gallery-add',
         formData: fd
@@ -239,7 +272,6 @@ async function onGalleryFileChange() {
 }
 
 async function onRemoveGalleryImage(image) {
-    const otpIsValid = await profileStore.checkOtpStatus();
 
     if (!await checkOtpBeforeAction({
         type: 'gallery-delete',
