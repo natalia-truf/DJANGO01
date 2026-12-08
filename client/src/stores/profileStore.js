@@ -4,7 +4,6 @@ import { ref } from "vue";
 import axios from "axios";
 import useShopStore from './shopStore';
 
-// Настройка CSRF для Django
 axios.defaults.xsrfCookieName = 'csrftoken';
 axios.defaults.xsrfHeaderName = 'X-CSRFToken';
 
@@ -19,14 +18,15 @@ const useProfileStore = defineStore('profileStore', () => {
 
     async function fetchMe() {
         const r = await axios.get('/api/profile/me/');
+        const authenticated = r.data.is_authenticated;
 
-        isAuthenticated.value = r.data.is_authenticated;
-        userName.value = r.data.is_authenticated ? r.data.username : null;
-        userRole.value = r.data.is_authenticated ? r.data.role : null;
-        isSuperuser.value = r.data.is_authenticated ? r.data.is_superuser : false;
-        otpEnabled.value = r.data.is_authenticated ? r.data.otp_enabled : false;
+        isAuthenticated.value = authenticated;
+        userName.value = authenticated ? r.data.username : null;
+        userRole.value = authenticated ? r.data.role : null;
+        isSuperuser.value = authenticated ? r.data.is_superuser : false;
+        otpEnabled.value = authenticated ? r.data.otp_enabled : false;
 
-        if (!r.data.is_authenticated) {
+        if (!authenticated) {
             otpVerified.value = false;
         }
 
@@ -57,19 +57,22 @@ const useProfileStore = defineStore('profileStore', () => {
         return r.data.success;
     }
 
-    async function register(username, password) {
-        const r = await axios.post('/api/profile/register/', {
-            username,
-            password
-        });
+    
+async function register(username, password, role) {
+    const r = await axios.post('/api/profile/register/', {
+        username,
+        password,
+        role
+    });
 
-        if (r.data.success) {
-            await fetchMe();
-            await initializeShop();
-        }
-
-        return r.data;
+    if (r.data.success) {
+        await fetchMe();
+        await initializeShop();
     }
+
+    return r.data;
+}
+
 
     async function logout() {
         await axios.post('/api/profile/logout/');
@@ -111,8 +114,15 @@ const useProfileStore = defineStore('profileStore', () => {
         return r.data.success;
     }
 
-    async function setupOtp() {
-        const r = await axios.post('/api/profile/otp-setup/');
+    async function setupOtp(code = '') {
+        const r = await axios.post('/api/profile/otp-setup/', {
+            key: code
+        });
+
+        if (r.data.qr_code) {
+            otpEnabled.value = true;
+        }
+
         return r.data;
     }
 

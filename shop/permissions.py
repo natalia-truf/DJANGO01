@@ -1,35 +1,30 @@
 
 from django.utils import timezone
-from rest_framework.permissions import BasePermission, SAFE_METHODS
+from rest_framework.permissions import BasePermission
 
 
 def is_manager(user):
-    """Проверяет, является ли пользователь продавцом, администратором или суперпользователем."""
-    if not user or not user.is_authenticated:
+    if not user.is_authenticated:
         return False
 
-    if user.is_superuser:
-        return True
-
-    return (
+    return user.is_superuser or (
         hasattr(user, 'profile')
         and user.profile.role in ['admin', 'seller']
     )
 
 
 class IsManager(BasePermission):
-    """Доступ только продавцам, администраторам и суперпользователям."""
-
     message = 'У вас недостаточно прав для выполнения этой операции.'
 
     def has_permission(self, request, view):
         return is_manager(request.user)
 
+
 class TotpRequired(BasePermission):
     message = 'Необходимо пройти дополнительную OTP-аутентификацию.'
 
     def has_permission(self, request, view):
-        if not request.user or not request.user.is_authenticated:
+        if not request.user.is_authenticated:
             return False
 
         session = request.session
@@ -47,4 +42,3 @@ class TotpRequired(BasePermission):
             return False
 
         return True
-

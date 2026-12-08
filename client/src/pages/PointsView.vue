@@ -2,6 +2,7 @@
 import useShopStore from '@/stores/shopStore';
 import useProfileStore from '@/stores/profileStore';
 import { ref, computed, watch } from 'vue';
+import OtpModal from '@/components/OtpModal.vue';
 
 const shopStore = useShopStore();
 const profileStore = useProfileStore();
@@ -13,14 +14,24 @@ const isManager = computed(() => {
 
 const pointToAdd = ref({});
 const pointToEdit = ref({});
+const showOtpModal = ref(false);
+const pendingAction = ref(null);
 
 const pagesCount = computed(() => {
-  return Math.trunc(shopStore.pointsTotalCount / shopStore.pageItemsCount) + 1;
+    return Math.ceil(shopStore.pointsTotalCount / shopStore.pageItemsCount);
 });
 
 watch(() => shopStore.pointsPage, () => {
   shopStore.fetchPoints();
 });
+
+function fetchPointsFromFirstPage() {
+    if (shopStore.pointsPage === 1) {
+        shopStore.fetchPoints();
+    } else {
+        shopStore.pointsPage = 1;
+    }
+}
 
 function getUniquePoints(field) {
   const seen = new Set();
@@ -51,32 +62,28 @@ function selectFilterName(p) {
   shopStore.pointsFilter.name = p.name;
   nameFilterSearch.value = p.name;
   nameFilterOpen.value = false;
-  shopStore.pointsPage = 1;
-  shopStore.fetchPoints();
+  fetchPointsFromFirstPage();
 }
 
 function clearFilterName() {
   shopStore.pointsFilter.name = '';
   nameFilterSearch.value = '';
   nameFilterOpen.value = false;
-  shopStore.pointsPage = 1;
-  shopStore.fetchPoints();
+  fetchPointsFromFirstPage();
 }
 
 function selectFilterAddress(p) {
   shopStore.pointsFilter.address = p.address;
   addressFilterSearch.value = p.address;
   addressFilterOpen.value = false;
-  shopStore.pointsPage = 1;
-  shopStore.fetchPoints();
+  fetchPointsFromFirstPage();
 }
 
 function clearFilterAddress() {
   shopStore.pointsFilter.address = '';
   addressFilterSearch.value = '';
   addressFilterOpen.value = false;
-  shopStore.pointsPage = 1;
-  shopStore.fetchPoints();
+  fetchPointsFromFirstPage();
 }
 
 const addressFilterSearch = ref('');
@@ -88,22 +95,65 @@ const filteredPointsByAddress = computed(() => {
   return uniquePointsByAddress.value.filter(p => p.address.toLowerCase().includes(q));
 });
 
-async function onPointAdd() {
-  await shopStore.addPoint({ ...pointToAdd.value });
-  pointToAdd.value = {};
-  shopStore.pointsPage = 1;
+async function submitPointAction(action) {
+    if (action.type === 'add') {
+        await shopStore.addPoint(action.data);
+        pointToAdd.value = {};
+        shopStore.pointsPage = 1;
+
+    } else if (action.type === 'update') {
+        await shopStore.updatePoint(action.pointId, action.data);
+
+    } else if (action.type === 'delete') {
+        await shopStore.removePoint(action.pointId);
+    }
 }
 
-function onRemoveClick(point) {
-  shopStore.removePoint(point.id);
+async function runPointAction(action) {
+    const otpIsValid = await profileStore.checkOtpStatus();
+
+    if (!otpIsValid) {
+        pendingAction.value = action;
+        showOtpModal.value = true;
+        return;
+    }
+
+    await submitPointAction(action);
+}
+
+async function onPointAdd() {
+    await runPointAction({
+        type: 'add',
+        data: { ...pointToAdd.value }
+    });
+}
+
+async function onRemoveClick(point) {
+    await runPointAction({
+        type: 'delete',
+        pointId: point.id
+    });
 }
 
 function onPointEditClick(point) {
-  pointToEdit.value = { ...point };
+    pointToEdit.value = { ...point };
 }
 
-function onUpdatePoint() {
-  shopStore.updatePoint(pointToEdit.value.id, { ...pointToEdit.value });
+async function onUpdatePoint() {
+    await runPointAction({
+        type: 'update',
+        pointId: pointToEdit.value.id,
+        data: { ...pointToEdit.value }
+    });
+}
+
+async function onOtpSuccess() {
+    if (!pendingAction.value) return;
+
+    const action = pendingAction.value;
+    pendingAction.value = null;
+
+    await submitPointAction(action);
 }
 </script>
 
@@ -256,10 +306,10 @@ function onUpdatePoint() {
         <li class="page-item active" v-if="shopStore.pointsPage > 0">
           <span class="page-link">{{ shopStore.pointsPage }}</span>
         </li>
-        <li @click="shopStore.pointsPage = shopStore.pointsPage + 1" class="page-item" v-if="shopStore.pointsPage + 1 < pagesCount">
+        <li @click="shopStore.pointsPage = shopStore.pointsPage + 1" class="page-item" v-if="shopStore.pointsPage + 1 <= pagesCount">
           <a class="page-link">{{ shopStore.pointsPage + 1 }}</a>
         </li>
-        <li @click="shopStore.pointsPage = shopStore.pointsPage + 2" class="page-item" v-if="shopStore.pointsPage + 2 < pagesCount">
+        <li @click="shopStore.pointsPage = shopStore.pointsPage + 2" class="page-item" v-if="shopStore.pointsPage + 2 <= pagesCount">
           <a class="page-link">{{ shopStore.pointsPage + 2 }}</a>
         </li>
         <li class="page-item" @click="shopStore.pointsPage += 1" :class="{ disabled: shopStore.pointsPage === pagesCount }">
@@ -293,4 +343,10 @@ function onUpdatePoint() {
       </div>
     </div>
   </div>
+  <OtpModal
+    v-if="isManager"
+    v-model="showOtpModal"
+    title="Подтверждение действия с точкой продажи"
+    @success="onOtpSuccess"
+/>
 </template>

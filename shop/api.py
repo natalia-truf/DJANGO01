@@ -254,9 +254,6 @@ class OrderViewSet(GenericViewSet, mixins.ListModelMixin, mixins.CreateModelMixi
         qs = Order.objects.all().order_by('-created_at')
         user = self.request.user
 
-        if not user.is_authenticated:
-            return qs.none()
-
         if not is_manager(user):
             qs = qs.filter(user=user)
 
@@ -330,8 +327,8 @@ class OrderViewSet(GenericViewSet, mixins.ListModelMixin, mixins.CreateModelMixi
         for order in qs:
             ws.append([
                 order.id,
-                order.product.name if order.product else "Удален",
-                order.point.name if order.point else "Удалена",
+                order.product.name,
+                order.point.name,
                 order.quantity,
                 float(order.total_price),
                 order.created_at.strftime("%d.%m.%Y %H:%M")
@@ -403,10 +400,12 @@ class UserProfileViewSet(GenericViewSet):
 
         return Response({'success': True})
 
+    
     @action(detail=False, url_path="register", methods=['POST'], permission_classes=[])
     def register(self, request, *args, **kwargs):
         username = request.data.get('username')
         password = request.data.get('password')
+        role = request.data.get('role', 'buyer')
 
         if not username or not password:
             return Response({'error': 'Логин и пароль обязательны'}, status=400)
@@ -417,7 +416,12 @@ class UserProfileViewSet(GenericViewSet):
                 status=400
             )
 
+        if role not in ['buyer', 'seller']:
+            role = 'buyer'
+
         user = User.objects.create_user(username=username, password=password)
+        user.profile.role = role
+        user.profile.save()
 
         django_login(request, user)
         get_token(request)
@@ -453,7 +457,6 @@ class UserProfileViewSet(GenericViewSet):
             request.session['totp_user_id'] = request.user.id
             request.session['totp_activated'] = True
             request.session['totp_timeout'] = timezone.now().timestamp() + 600
-            request.session.save()
 
             return Response({'success': True})
 
@@ -473,7 +476,6 @@ class UserProfileViewSet(GenericViewSet):
             session['totp_activated'] = False
             session.pop('totp_timeout', None)
             session.pop('totp_user_id', None)
-            session.save()
 
         return Response({'otp_good': otp_good})
 
@@ -496,7 +498,6 @@ class UserProfileViewSet(GenericViewSet):
         request.session['totp_activated'] = False
         request.session.pop('totp_timeout', None)
         request.session.pop('totp_user_id', None)
-        request.session.save()
 
         otp_uri = pyotp.totp.TOTP(otp_key).provisioning_uri(
             name=request.user.username,
@@ -519,9 +520,27 @@ class UserProfileViewSet(GenericViewSet):
             'manual_key': otp_key
         })
 
-    @action(detail=False, url_path="otp-disable", methods=['POST'])
+    
+    @action(
+        detail=False,
+        url_path="otp-disable",
+        methods=['POST'],
+        serializer_class=OTPSerializer
+    )
     def otp_disable(self, request, *args, **kwargs):
         profile, _ = Profile.objects.get_or_create(user=request.user)
+
+        if profile.otp_key:
+            serializer = self.get_serializer(data=request.data)
+            serializer.is_valid(raise_exception=True)
+
+            totp = pyotp.TOTP(profile.otp_key)
+
+            if not totp.verify(serializer.validated_data['key'], valid_window=1):
+                return Response({
+                    'success': False,
+                    'error': 'Неверный OTP-код'
+                }, status=400)
 
         profile.otp_key = ''
         profile.save()

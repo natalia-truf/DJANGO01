@@ -41,16 +41,14 @@ function selectFilterProduct(p) {
   shopStore.ordersFilter.product = p.name;
   filterProductSearch.value = p.name;
   filterProductOpen.value = false;
-  shopStore.ordersPage = 1;
-  shopStore.fetchOrders();
+  fetchOrdersFromFirstPage();
 }
 
 function clearFilterProduct() {
   shopStore.ordersFilter.product = '';
   filterProductSearch.value = '';
   filterProductOpen.value = false;
-  shopStore.ordersPage = 1;
-  shopStore.fetchOrders();
+  fetchOrdersFromFirstPage();
 }
 
 const filterPointSearch = ref('');
@@ -65,16 +63,14 @@ function selectFilterPoint(pt) {
   shopStore.ordersFilter.point = pt.name;
   filterPointSearch.value = pt.name;
   filterPointOpen.value = false;
-  shopStore.ordersPage = 1;
-  shopStore.fetchOrders();
+  fetchOrdersFromFirstPage();
 }
 
 function clearFilterPoint() {
   shopStore.ordersFilter.point = '';
   filterPointSearch.value = '';
   filterPointOpen.value = false;
-  shopStore.ordersPage = 1;
-  shopStore.fetchOrders();
+  fetchOrdersFromFirstPage();
 }
 
 const filterOrderId = ref('');
@@ -92,8 +88,7 @@ function autoApplyFilters() {
     shopStore.ordersFilter.totalPriceFrom = filterPriceFrom.value;
     shopStore.ordersFilter.totalPriceTo = filterPriceTo.value;
     
-    shopStore.ordersPage = 1;
-    shopStore.fetchOrders();
+    fetchOrdersFromFirstPage();
   }, 500);
 }
 
@@ -117,8 +112,7 @@ function resetAllFilters() {
   shopStore.ordersFilter.totalPriceFrom = '';
   shopStore.ordersFilter.totalPriceTo = '';
   
-  shopStore.ordersPage = 1;
-  shopStore.fetchOrders();
+  fetchOrdersFromFirstPage();
 }
 
 async function exportToExcel() {
@@ -137,16 +131,36 @@ async function exportToExcel() {
 }
 
 const pagesCount = computed(() => {
-  return Math.trunc(shopStore.ordersTotalCount / shopStore.pageItemsCount) + 1;
+  return Math.ceil(shopStore.ordersTotalCount / shopStore.pageItemsCount);
 });
 
 watch(() => shopStore.ordersPage, () => {
   shopStore.fetchOrders();
 });
 
-function onOrderAdd() {
-  shopStore.addOrder({ ...orderToAdd.value });
-  orderToAdd.value = {};
+function fetchOrdersFromFirstPage() {
+    if (shopStore.ordersPage === 1) {
+        shopStore.fetchOrders();
+    } else {
+        shopStore.ordersPage = 1;
+    }
+}
+
+async function onOrderAdd() {
+    const otpIsValid = await profileStore.checkOtpStatus();
+
+    if (!otpIsValid) {
+        pendingAction.value = {
+            type: 'add',
+            order: { ...orderToAdd.value }
+        };
+
+        showOtpModal.value = true;
+        return;
+    }
+
+    await shopStore.addOrder({ ...orderToAdd.value });
+    orderToAdd.value = {};
 }
 
 
@@ -199,7 +213,11 @@ async function onOtpSuccess() {
     const action = pendingAction.value;
     pendingAction.value = null;
 
-    if (action.type === 'delete') {
+    if (action.type === 'add') {
+        await shopStore.addOrder(action.order);
+        orderToAdd.value = {};
+
+    } else if (action.type === 'delete') {
         await shopStore.removeOrder(action.order.id);
 
     } else if (action.type === 'update') {
@@ -360,8 +378,8 @@ async function onOtpSuccess() {
         <li class="page-item" @click="shopStore.ordersPage -= 1" :class="{ disabled: shopStore.ordersPage === 1 }"><a class="page-link" href="#">Previous</a></li>
         <li @click="shopStore.ordersPage = shopStore.ordersPage - 1" class="page-item" v-if="shopStore.ordersPage - 1 > 0"><a class="page-link">{{ shopStore.ordersPage - 1 }}</a></li>
         <li class="page-item active" v-if="shopStore.ordersPage > 0"><span class="page-link">{{ shopStore.ordersPage }}</span></li>
-        <li @click="shopStore.ordersPage = shopStore.ordersPage + 1" class="page-item" v-if="shopStore.ordersPage + 1 < pagesCount"><a class="page-link">{{ shopStore.ordersPage + 1 }}</a></li>
-        <li @click="shopStore.ordersPage = shopStore.ordersPage + 2" class="page-item" v-if="shopStore.ordersPage + 2 < pagesCount"><a class="page-link">{{ shopStore.ordersPage + 2 }}</a></li>
+        <li @click="shopStore.ordersPage = shopStore.ordersPage + 1" class="page-item" v-if="shopStore.ordersPage + 1 <= pagesCount"><a class="page-link">{{ shopStore.ordersPage + 1 }}</a></li>
+        <li @click="shopStore.ordersPage = shopStore.ordersPage + 2" class="page-item" v-if="shopStore.ordersPage + 2 <= pagesCount"><a class="page-link">{{ shopStore.ordersPage + 2 }}</a></li>
         <li class="page-item" @click="shopStore.ordersPage += 1" :class="{ disabled: shopStore.ordersPage === pagesCount }"><a class="page-link" href="#">Next</a></li>
       </ul>
     </nav>

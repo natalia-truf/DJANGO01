@@ -18,12 +18,20 @@ const showOtpModal = ref(false);
 const pendingAction = ref(null);
 
 const pagesCount = computed(() => {
-  return Math.trunc(shopStore.suppliersTotalCount / shopStore.pageItemsCount) + 1;
+    return Math.ceil(shopStore.suppliersTotalCount / shopStore.pageItemsCount);
 });
 
 watch(() => shopStore.suppliersPage, () => {
   shopStore.fetchSuppliers();
 });
+
+function fetchSuppliersFromFirstPage() {
+    if (shopStore.suppliersPage === 1) {
+        shopStore.fetchSuppliers();
+    } else {
+        shopStore.suppliersPage = 1;
+    }
+}
 
 const nameFilterSearch = ref('');
 const nameFilterOpen = ref(false);
@@ -36,15 +44,13 @@ function selectFilterName(s) {
   shopStore.suppliersFilter.name = s.name;
   nameFilterSearch.value = s.name;
   nameFilterOpen.value = false;
-  shopStore.suppliersPage = 1;
-  shopStore.fetchSuppliers();
+  fetchSuppliersFromFirstPage();
 }
 function clearFilterName() {
   shopStore.suppliersFilter.name = '';
   nameFilterSearch.value = '';
   nameFilterOpen.value = false;
-  shopStore.suppliersPage = 1;
-  shopStore.fetchSuppliers();
+  fetchSuppliersFromFirstPage();
 }
 
 const phoneFilterSearch = ref('');
@@ -58,15 +64,13 @@ function selectFilterPhone(s) {
   shopStore.suppliersFilter.phone = s.phone;
   phoneFilterSearch.value = s.phone;
   phoneFilterOpen.value = false;
-  shopStore.suppliersPage = 1;
-  shopStore.fetchSuppliers();
+  fetchSuppliersFromFirstPage();
 }
 function clearFilterPhone() {
   shopStore.suppliersFilter.phone = '';
   phoneFilterSearch.value = '';
   phoneFilterOpen.value = false;
-  shopStore.suppliersPage = 1;
-  shopStore.fetchSuppliers();
+  fetchSuppliersFromFirstPage();
 }
 
 async function submitSupplierAction(action) {
@@ -223,10 +227,10 @@ async function onOtpSuccess() {
         <li class="page-item active" v-if="shopStore.suppliersPage > 0">
           <span class="page-link">{{ shopStore.suppliersPage }}</span>
         </li>
-        <li @click="shopStore.suppliersPage = shopStore.suppliersPage + 1" class="page-item" v-if="shopStore.suppliersPage + 1 < pagesCount">
+        <li @click="shopStore.suppliersPage = shopStore.suppliersPage + 1" class="page-item" v-if="shopStore.suppliersPage + 1 <= pagesCount">
           <a class="page-link">{{ shopStore.suppliersPage + 1 }}</a>
         </li>
-        <li @click="shopStore.suppliersPage = shopStore.suppliersPage + 2" class="page-item" v-if="shopStore.suppliersPage + 2 < pagesCount">
+        <li @click="shopStore.suppliersPage = shopStore.suppliersPage + 2" class="page-item" v-if="shopStore.suppliersPage + 2 <= pagesCount">
           <a class="page-link">{{ shopStore.suppliersPage + 2 }}</a>
         </li>
         <li class="page-item" @click="shopStore.suppliersPage += 1" :class="{ disabled: shopStore.suppliersPage === pagesCount }">

@@ -1,26 +1,15 @@
+
 from django.contrib import admin
-from shop.models import (
-    Category,
-    Supplier,
-    PointOfSale,
-    Product,
-    Order,
-    ProductImage,
-    Profile
-)
+from shop.models import Category, Supplier, PointOfSale, Product, Order, ProductImage, Profile
 
 
 class SuperuserOnlyAdminSite(admin.AdminSite):
-
     site_header = "Администрирование магазина"
     site_title = "Администрирование"
     index_title = "Управление магазином"
 
     def has_permission(self, request):
-        return (
-            request.user.is_active
-            and request.user.is_superuser
-        )
+        return request.user.is_active and request.user.is_superuser
 
 
 admin_site = SuperuserOnlyAdminSite(name='admin')
@@ -28,6 +17,7 @@ admin_site = SuperuserOnlyAdminSite(name='admin')
 admin_site.register(Category)
 admin_site.register(Supplier)
 admin_site.register(PointOfSale)
+
 
 @admin.register(Product, site=admin_site)
 class ProductAdmin(admin.ModelAdmin):

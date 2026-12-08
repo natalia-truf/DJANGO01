@@ -1,9 +1,11 @@
+
 import { defineStore } from "pinia";
 import { ref } from "vue";
 import axios from "axios";
 
 const useShopStore = defineStore("ShopStore", () => {
     let lastInitializedKey = null;
+
     const products = ref([]);
     const categories = ref([]);
     const suppliers = ref([]);
@@ -31,17 +33,25 @@ const useShopStore = defineStore("ShopStore", () => {
     const ordersTotalCount = ref(0);
     const pageItemsCount = ref(10);
 
-    const productsFilter = ref({ name: '', category: '', supplier: '', priceFrom: '', priceTo: '' });
+    const productsFilter = ref({
+        name: '',
+        category: '',
+        supplier: '',
+        priceFrom: '',
+        priceTo: ''
+    });
+
     const categoriesFilter = ref({ name: '' });
     const suppliersFilter = ref({ name: '', phone: '' });
     const pointsFilter = ref({ name: '', address: '' });
-    const ordersFilter = ref({ 
-        product: '', 
-        point: '', 
-        orderId: '', 
-        quantity: '', 
-        totalPriceFrom: '', 
-        totalPriceTo: '' 
+
+    const ordersFilter = ref({
+        product: '',
+        point: '',
+        orderId: '',
+        quantity: '',
+        totalPriceFrom: '',
+        totalPriceTo: ''
     });
 
     async function fetchAllCategories() {
@@ -50,83 +60,87 @@ const useShopStore = defineStore("ShopStore", () => {
     }
 
     async function fetchAllSuppliers() {
-        const r = await axios.get("/api/suppliers/", { params: { page_size: 10000 } });
+        const r = await axios.get("/api/suppliers/", {
+            params: { page_size: 10000 }
+        });
         allSuppliers.value = r.data.results || r.data;
     }
 
     async function fetchAllPoints() {
-        const r = await axios.get("/api/points/", { params: { page_size: 10000 } });
+        const r = await axios.get("/api/points/", {
+            params: { page_size: 10000 }
+        });
         allPoints.value = r.data.results || r.data;
     }
 
     async function fetchAllProducts() {
-        const r = await axios.get("/api/products/", { params: { page_size: 10000 } });
+        const r = await axios.get("/api/products/", {
+            params: { page_size: 10000 }
+        });
         allProducts.value = r.data.results || r.data;
     }
 
     async function fetchProducts() {
-    const r = await axios.get("/api/products/", { 
-        params: { 
-            page: productsPage.value, 
-            name: productsFilter.value.name,
-            category: productsFilter.value.category,
-            supplier: productsFilter.value.supplier,
-            price_from: productsFilter.value.priceFrom,
-            price_to: productsFilter.value.priceTo
-        } 
-    });
-    products.value = r.data.results || r.data;
-    productsTotalCount.value = r.data.count || 0;
-}
+        const r = await axios.get("/api/products/", {
+            params: {
+                page: productsPage.value,
+                name: productsFilter.value.name,
+                category: productsFilter.value.category,
+                supplier: productsFilter.value.supplier,
+                price_from: productsFilter.value.priceFrom,
+                price_to: productsFilter.value.priceTo
+            }
+        });
+
+        products.value = r.data.results || r.data;
+        productsTotalCount.value = r.data.count || 0;
+    }
+
     async function fetchProductsStats() {
         const r = await axios.get("/api/products/stats/");
         productsStats.value = r.data;
     }
-    
-async function addProduct(formData) {
-    const response = await axios.post('/api/products/', formData);
 
-    await Promise.all([
-        fetchProducts(),
-        fetchProductsStats()
-    ]);
-
-    return {
-        success: true,
-        data: response.data
-    };
-}
-
-    async function removeProduct(id) {
-        await axios.delete(`/api/products/${id}/`);
-
+    async function refreshProducts() {
         await Promise.all([
             fetchProducts(),
             fetchProductsStats()
         ]);
     }
-    
 
-async function updateProduct(id, formData) {
-    const response = await axios.put(`/api/products/${id}/`, formData);
+    async function addProduct(formData) {
+        const response = await axios.post('/api/products/', formData);
+        await refreshProducts();
 
-    await Promise.all([
-        fetchProducts(),
-        fetchProductsStats()
-    ]);
+        return {
+            success: true,
+            data: response.data
+        };
+    }
 
-    return {
-        success: true,
-        data: response.data
-    };
-}
+    async function removeProduct(id) {
+        await axios.delete(`/api/products/${id}/`);
+        await refreshProducts();
+    }
+
+    async function updateProduct(id, formData) {
+        const response = await axios.put(`/api/products/${id}/`, formData);
+        await refreshProducts();
+
+        return {
+            success: true,
+            data: response.data
+        };
+    }
 
     async function fetchCategories() {
-        const r = await axios.get("/api/categories/", { 
-            params: { name: categoriesFilter.value.name } 
+        const r = await axios.get("/api/categories/", {
+            params: { name: categoriesFilter.value.name }
         });
+
         categories.value = r.data.results || r.data;
     }
+
     async function fetchCategoriesStats() {
         const r = await axios.get("/api/categories/stats/");
         categoriesStats.value = r.data;
@@ -140,7 +154,7 @@ async function updateProduct(id, formData) {
         ]);
     }
 
-        async function addCategory(formData) {
+    async function addCategory(formData) {
         await axios.post('/api/categories/', formData);
         await refreshCategories();
     }
@@ -156,16 +170,18 @@ async function updateProduct(id, formData) {
     }
 
     async function fetchSuppliers() {
-        const r = await axios.get("/api/suppliers/", { 
-            params: { 
-                page: suppliersPage.value, 
+        const r = await axios.get("/api/suppliers/", {
+            params: {
+                page: suppliersPage.value,
                 name: suppliersFilter.value.name,
                 phone: suppliersFilter.value.phone
-            } 
+            }
         });
+
         suppliers.value = r.data.results || r.data;
         suppliersTotalCount.value = r.data.count || 0;
     }
+
     async function fetchSuppliersStats() {
         const r = await axios.get("/api/suppliers/stats/");
         suppliersStats.value = r.data;
@@ -195,93 +211,106 @@ async function updateProduct(id, formData) {
     }
 
     async function fetchPoints() {
-        const r = await axios.get("/api/points/", { 
-            params: { 
-                page: pointsPage.value, 
+        const r = await axios.get("/api/points/", {
+            params: {
+                page: pointsPage.value,
                 name: pointsFilter.value.name,
                 address: pointsFilter.value.address
-            } 
+            }
         });
+
         points.value = r.data.results || r.data;
         pointsTotalCount.value = r.data.count || 0;
     }
+
     async function fetchPointsStats() {
         const r = await axios.get("/api/points/stats/");
         pointsStats.value = r.data;
     }
-    async function addPoint(formData) {
-        await axios.post('/api/points/', formData);
 
+    async function refreshPoints() {
         await Promise.all([
             fetchPoints(),
             fetchPointsStats(),
             fetchAllPoints()
         ]);
+    }
+
+    async function addPoint(formData) {
+        await axios.post('/api/points/', formData);
+        await refreshPoints();
     }
 
     async function removePoint(id) {
         await axios.delete(`/api/points/${id}/`);
-
-        await Promise.all([
-            fetchPoints(),
-            fetchPointsStats(),
-            fetchAllPoints()
-        ]);
+        await refreshPoints();
     }
 
     async function updatePoint(id, formData) {
         await axios.put(`/api/points/${id}/`, formData);
-
-        await Promise.all([
-            fetchPoints(),
-            fetchPointsStats(),
-            fetchAllPoints()
-        ]);
+        await refreshPoints();
     }
 
     async function fetchOrders() {
-        const params = { page: ordersPage.value };
+        const params = {
+            page: ordersPage.value
+        };
 
-        if (ordersFilter.value.product) params.product = ordersFilter.value.product;
-        if (ordersFilter.value.point) params.point = ordersFilter.value.point;
-        if (ordersFilter.value.orderId) params.order_id = ordersFilter.value.orderId;
-        if (ordersFilter.value.quantity) params.quantity = ordersFilter.value.quantity;
-        if (ordersFilter.value.totalPriceFrom) params.price_from = ordersFilter.value.totalPriceFrom;
-        if (ordersFilter.value.totalPriceTo) params.price_to = ordersFilter.value.totalPriceTo;
+        if (ordersFilter.value.product) {
+            params.product = ordersFilter.value.product;
+        }
+
+        if (ordersFilter.value.point) {
+            params.point = ordersFilter.value.point;
+        }
+
+        if (ordersFilter.value.orderId) {
+            params.order_id = ordersFilter.value.orderId;
+        }
+
+        if (ordersFilter.value.quantity) {
+            params.quantity = ordersFilter.value.quantity;
+        }
+
+        if (ordersFilter.value.totalPriceFrom) {
+            params.price_from = ordersFilter.value.totalPriceFrom;
+        }
+
+        if (ordersFilter.value.totalPriceTo) {
+            params.price_to = ordersFilter.value.totalPriceTo;
+        }
 
         const r = await axios.get("/api/orders/", { params });
+
         orders.value = r.data.results || r.data;
         ordersTotalCount.value = r.data.count || 0;
     }
+
     async function fetchOrdersStats() {
         const r = await axios.get("/api/orders/stats/");
         ordersStats.value = r.data;
     }
-    async function addOrder(formData) {
-        await axios.post('/api/orders/', formData);
 
+    async function refreshOrders() {
         await Promise.all([
             fetchOrders(),
             fetchOrdersStats()
         ]);
+    }
+
+    async function addOrder(formData) {
+        await axios.post('/api/orders/', formData);
+        await refreshOrders();
     }
 
     async function removeOrder(id) {
         await axios.delete(`/api/orders/${id}/`);
-
-        await Promise.all([
-            fetchOrders(),
-            fetchOrdersStats()
-        ]);
+        await refreshOrders();
     }
 
     async function updateOrder(id, formData) {
         await axios.put(`/api/orders/${id}/`, formData);
-
-        await Promise.all([
-            fetchOrders(),
-            fetchOrdersStats()
-        ]);
+        await refreshOrders();
     }
 
     async function initializeForUser({
@@ -345,6 +374,7 @@ async function updateProduct(id, formData) {
         await axios.post("/api/productimages/", formData);
         await fetchProducts();
     }
+
     async function removeGalleryImage(image) {
         await axios.delete(`/api/productimages/${image.id}/`);
         await fetchProducts();
@@ -352,22 +382,25 @@ async function updateProduct(id, formData) {
 
     return {
         products, categories, suppliers, points, orders,
+
         allCategories, allSuppliers, allPoints, allProducts,
+
         productsStats, suppliersStats, pointsStats, ordersStats, categoriesStats,
-        
+
         productsPage, productsTotalCount, productsFilter,
         suppliersPage, suppliersTotalCount, suppliersFilter,
         pointsPage, pointsTotalCount, pointsFilter,
         ordersPage, ordersTotalCount, ordersFilter,
         categoriesFilter,
-        pageItemsCount, 
+        pageItemsCount,
 
-        fetchProducts, fetchProductsStats, 
+        fetchProducts, fetchProductsStats,
         fetchCategories, fetchCategoriesStats,
-        fetchSuppliers, fetchSuppliersStats, 
-        fetchPoints, fetchPointsStats, 
-        fetchOrders, fetchOrdersStats, initializeForUser,
-        
+        fetchSuppliers, fetchSuppliersStats,
+        fetchPoints, fetchPointsStats,
+        fetchOrders, fetchOrdersStats,
+        initializeForUser,
+
         fetchAllCategories, fetchAllSuppliers, fetchAllPoints, fetchAllProducts,
 
         addProduct, removeProduct, updateProduct,
@@ -375,7 +408,8 @@ async function updateProduct(id, formData) {
         addSupplier, removeSupplier, updateSupplier,
         addPoint, removePoint, updatePoint,
         addOrder, removeOrder, updateOrder,
-        addGalleryImage, removeGalleryImage,
+
+        addGalleryImage, removeGalleryImage
     };
 });
 

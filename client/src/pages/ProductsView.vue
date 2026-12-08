@@ -25,12 +25,20 @@ const viewImageUrl = ref();
 const selectedProductForAlbum = ref({});
 
 const pagesCount = computed(() => {
-  return Math.trunc(shopStore.productsTotalCount / shopStore.pageItemsCount) + 1;
+  return Math.ceil(shopStore.productsTotalCount / shopStore.pageItemsCount);
 });
 
 watch(() => shopStore.productsPage, () => {
   shopStore.fetchProducts();
 });
+
+function fetchProductsFromFirstPage() {
+    if (shopStore.productsPage === 1) {
+        shopStore.fetchProducts();
+    } else {
+        shopStore.productsPage = 1;
+    }
+}
 
 const nameFilterSearch = ref('');
 const nameFilterOpen = ref(false);
@@ -43,41 +51,36 @@ function selectFilterName(p) {
   shopStore.productsFilter.name = p.name;
   nameFilterSearch.value = p.name;
   nameFilterOpen.value = false;
-  shopStore.productsPage = 1;
-  shopStore.fetchProducts();
+  fetchProductsFromFirstPage();
 }
 function clearFilterName() {
   shopStore.productsFilter.name = '';
   nameFilterSearch.value = '';
   nameFilterOpen.value = false;
-  shopStore.productsPage = 1;
-  shopStore.fetchProducts();
+  fetchProductsFromFirstPage();
 }
 
 const filterPriceFrom = ref('');
 const filterPriceTo = ref('');
 
 let productPriceTimeout = null;
+
 function autoApplyPriceFilters() {
-  if (productPriceTimeout) clearTimeout(productPriceTimeout);
-  productPriceTimeout = setTimeout(() => {
-    shopStore.productsFilter.priceFrom = filterPriceFrom.value;
-    shopStore.productsFilter.priceTo = filterPriceTo.value;
-    shopStore.productsPage = 1;
-    shopStore.fetchProducts();
-  }, 500);
+    if (productPriceTimeout) clearTimeout(productPriceTimeout);
+
+    productPriceTimeout = setTimeout(() => {
+        shopStore.productsFilter.priceFrom = filterPriceFrom.value;
+        shopStore.productsFilter.priceTo = filterPriceTo.value;
+        fetchProductsFromFirstPage();
+    }, 500);
 }
 
 watch(filterPriceFrom, autoApplyPriceFilters);
 watch(filterPriceTo, autoApplyPriceFilters);
 
 function clearPriceFilters() {
-  filterPriceFrom.value = '';
-  filterPriceTo.value = '';
-  shopStore.productsFilter.priceFrom = '';
-  shopStore.productsFilter.priceTo = '';
-  shopStore.productsPage = 1;
-  shopStore.fetchProducts();
+    filterPriceFrom.value = '';
+    filterPriceTo.value = '';
 }
 
 const categoryFilterSearch = ref('');
@@ -91,15 +94,25 @@ function selectFilterCategory(c) {
   shopStore.productsFilter.category = c.id;
   categoryFilterSearch.value = c.name;
   categoryFilterOpen.value = false;
-  shopStore.productsPage = 1;
-  shopStore.fetchProducts();
+  fetchProductsFromFirstPage();
 }
 function clearFilterCategory() {
   shopStore.productsFilter.category = '';
   categoryFilterSearch.value = '';
   categoryFilterOpen.value = false;
-  shopStore.productsPage = 1;
-  shopStore.fetchProducts();
+  fetchProductsFromFirstPage();
+}
+
+async function checkOtpBeforeAction(action) {
+    const otpIsValid = await profileStore.checkOtpStatus();
+
+    if (!otpIsValid) {
+        pendingAction.value = action;
+        showOtpModal.value = true;
+        return false;
+    }
+
+    return true;
 }
 
 async function submitProductAdd(fd) {
@@ -134,17 +147,10 @@ async function onProductAdd() {
     fd.set('supplier_id', productToAdd.value.supplier_id);
     fd.set('description', productToAdd.value.description || '');
 
-    const otpIsValid = await profileStore.checkOtpStatus();
-
-    if (!otpIsValid) {
-        pendingAction.value = {
-            type: 'add',
-            formData: fd
-        };
-
-        showOtpModal.value = true;
-        return;
-    }
+    if (!await checkOtpBeforeAction({
+        type: 'add',
+        formData: fd
+    })) return;
 
     await submitProductAdd(fd);
 }
@@ -152,15 +158,10 @@ async function onProductAdd() {
 async function onRemoveClick(product) {
     const otpIsValid = await profileStore.checkOtpStatus();
 
-    if (!otpIsValid) {
-        pendingAction.value = {
-            type: 'delete',
-            productId: product.id
-        };
-
-        showOtpModal.value = true;
-        return;
-    }
+    if (!await checkOtpBeforeAction({
+        type: 'delete',
+        productId: product.id
+    })) return;
 
     await shopStore.removeProduct(product.id);
 }
@@ -201,16 +202,11 @@ async function onUpdateProduct() {
 
     const otpIsValid = await profileStore.checkOtpStatus();
 
-    if (!otpIsValid) {
-        pendingAction.value = {
-            type: 'update',
-            productId: productToEdit.value.id,
-            formData: fd
-        };
-
-        showOtpModal.value = true;
-        return;
-    }
+    if (!await checkOtpBeforeAction({
+        type: 'update',
+        productId: productToEdit.value.id,
+        formData: fd
+    })) return;
 
     await submitProductUpdate(productToEdit.value.id, fd);
 }
@@ -233,15 +229,10 @@ async function onGalleryFileChange() {
 
     const otpIsValid = await profileStore.checkOtpStatus();
 
-    if (!otpIsValid) {
-        pendingAction.value = {
-            type: 'gallery-add',
-            formData: fd
-        };
-
-        showOtpModal.value = true;
-        return;
-    }
+    if (!await checkOtpBeforeAction({
+        type: 'gallery-add',
+        formData: fd
+    })) return;
 
     await shopStore.addGalleryImage(fd);
     galleryPictureRef.value.value = '';
@@ -250,20 +241,13 @@ async function onGalleryFileChange() {
 async function onRemoveGalleryImage(image) {
     const otpIsValid = await profileStore.checkOtpStatus();
 
-    if (!otpIsValid) {
-        pendingAction.value = {
-            type: 'gallery-delete',
-            image: image
-        };
-
-        showOtpModal.value = true;
-        return;
-    }
+    if (!await checkOtpBeforeAction({
+        type: 'gallery-delete',
+        image: image
+    })) return;
 
     await shopStore.removeGalleryImage(image);
 }
-
-
 
 async function onOtpSuccess() {
     if (!pendingAction.value) return;
@@ -464,10 +448,10 @@ async function onOtpSuccess() {
         <li class="page-item active" v-if="shopStore.productsPage > 0">
           <span class="page-link">{{ shopStore.productsPage }}</span>
         </li>
-        <li @click="shopStore.productsPage = shopStore.productsPage + 1" class="page-item" v-if="shopStore.productsPage + 1 < pagesCount">
+        <li @click="shopStore.productsPage = shopStore.productsPage + 1" class="page-item" v-if="shopStore.productsPage + 1 <= pagesCount">
           <a class="page-link">{{ shopStore.productsPage + 1 }}</a>
         </li>
-        <li @click="shopStore.productsPage = shopStore.productsPage + 2" class="page-item" v-if="shopStore.productsPage + 2 < pagesCount">
+        <li @click="shopStore.productsPage = shopStore.productsPage + 2" class="page-item" v-if="shopStore.productsPage + 2 <= pagesCount">
           <a class="page-link">{{ shopStore.productsPage + 2 }}</a>
         </li>
         <li class="page-item" @click="shopStore.productsPage += 1" :class="{ disabled: shopStore.productsPage === pagesCount }">

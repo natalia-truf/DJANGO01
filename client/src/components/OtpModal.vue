@@ -15,6 +15,7 @@ const otpCode = ref('');
 const errorMessage = ref('');
 const isLoading = ref(false);
 const isSetupMode = ref(false);
+const isCheckingOldOtp = ref(false);
 const qrCode = ref('');
 const manualKey = ref('');
 
@@ -24,31 +25,57 @@ const isOpen = computed({
 });
 
 async function onSubmit() {
-  errorMessage.value = '';
-  isLoading.value = true;
-  
-  const success = await profileStore.verifyOtp(otpCode.value);
-  
-  if (success) {
-    isOpen.value = false;
-    otpCode.value = '';
-    emit('success');
-  } else {
-    errorMessage.value = 'Неверный код. Попробуйте ещё раз.';
-  }
-  
-  isLoading.value = false;
+    errorMessage.value = '';
+    isLoading.value = true;
+
+    if (isCheckingOldOtp.value) {
+        const data = await profileStore.setupOtp(otpCode.value);
+
+        if (data.qr_code) {
+            qrCode.value = data.qr_code;
+            manualKey.value = data.manual_key;
+            isSetupMode.value = true;
+            isCheckingOldOtp.value = false;
+            otpCode.value = '';
+        } else {
+            errorMessage.value = data.error || 'Неверный OTP-код.';
+        }
+
+        isLoading.value = false;
+        return;
+    }
+
+    const success = await profileStore.verifyOtp(otpCode.value);
+
+    if (success) {
+        isOpen.value = false;
+        otpCode.value = '';
+        emit('success');
+    } else {
+        errorMessage.value = 'Неверный код. Попробуйте ещё раз.';
+    }
+
+    isLoading.value = false;
 }
 
 async function onSetup() {
-  isLoading.value = true;
-  
-  const data = await profileStore.setupOtp();
-  qrCode.value = data.qr_code;
-  manualKey.value = data.manual_key;
-  isSetupMode.value = true;
-  
-  isLoading.value = false;
+    errorMessage.value = '';
+    otpCode.value = '';
+
+    if (profileStore.otpEnabled) {
+        isCheckingOldOtp.value = true;
+        return;
+    }
+
+    isLoading.value = true;
+
+    const data = await profileStore.setupOtp();
+
+    qrCode.value = data.qr_code;
+    manualKey.value = data.manual_key;
+    isSetupMode.value = true;
+
+    isLoading.value = false;
 }
 
 function closeModal() {
@@ -58,6 +85,7 @@ function closeModal() {
   isSetupMode.value = false;
   qrCode.value = '';
   manualKey.value = '';
+  isCheckingOldOtp.value = false;
 }
 
 watch(isOpen, (val) => {
@@ -91,8 +119,12 @@ watch(isOpen, (val) => {
             <p class="text-muted small">После настройки введите 6-значный код ниже:</p>
           </div>
 
+          <div v-else-if="isCheckingOldOtp">
+              <p>Введите текущий OTP-код для повторной настройки:</p>
+          </div>
+
           <div v-else>
-            <p>Введите 6-значный код из приложения:</p>
+              <p>Введите 6-значный код из приложения:</p>
           </div>
 
           <div v-if="errorMessage" class="alert alert-danger mt-2">
@@ -115,10 +147,15 @@ watch(isOpen, (val) => {
         
         
         <div class="modal-footer">
-          <button v-if="!isSetupMode" type="button" class="btn btn-outline-secondary" @click="onSetup" :disabled="isLoading">
-            Настроить OTP
+          <button
+              v-if="!isSetupMode && !isCheckingOldOtp"
+              type="button"
+              class="btn btn-outline-secondary"
+              @click="onSetup"
+              :disabled="isLoading"
+          >
+              Настроить OTP
           </button>
-
           <button type="button" class="btn btn-secondary" @click="closeModal">
             Отмена
           </button>
