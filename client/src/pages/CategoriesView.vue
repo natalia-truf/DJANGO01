@@ -1,4 +1,3 @@
-
 <script setup>
 import useShopStore from '@/stores/shopStore';
 import useProfileStore from '@/stores/profileStore';

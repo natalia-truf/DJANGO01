@@ -1,7 +1,5 @@
-
 from django.contrib import admin
 from shop.models import Category, Supplier, PointOfSale, Product, Order, ProductImage, Profile
-
 
 class SuperuserOnlyAdminSite(admin.AdminSite):
     site_header = "Администрирование магазина"

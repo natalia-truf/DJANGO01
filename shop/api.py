@@ -387,8 +387,6 @@ class UserProfileViewSet(GenericViewSet):
 
         return Response(data)
 
-
-
     @action(detail=False, url_path="login", methods=['POST'], permission_classes=[])
     def login(self, request, *args, **kwargs):
         username = request.data.get('username')
@@ -537,5 +535,3 @@ class UserProfileViewSet(GenericViewSet):
             'qr_code': f'data:image/png;base64,{qr_base64}',
             'manual_key': profile.otp_key
         })
-
-

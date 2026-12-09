@@ -14,7 +14,6 @@ from shop.models import (
     Order,
 )
 
-
 class Command(BaseCommand):
     help = 'Генерация тестовых данных интернет-магазина'
 

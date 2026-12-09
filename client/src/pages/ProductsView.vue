@@ -106,7 +106,6 @@ function clearFilterCategory() {
   fetchProductsFromFirstPage();
 }
 
-
 async function checkOtpBeforeAction(action) {
     if (!profileStore.otpEnabled) {
         if (action.type === 'gallery-add' || action.type === 'gallery-delete') {
@@ -151,7 +150,6 @@ async function checkOtpBeforeAction(action) {
 
     return true;
 }
-
 
 async function submitProductAdd(fd) {
     const result = await shopStore.addProduct(fd);
@@ -253,7 +251,6 @@ async function onUpdateProduct() {
 
     await submitProductUpdate(action.productId, action.formData);
 }
-
 
 function onImageClick(url) {
   viewImageUrl.value = url;

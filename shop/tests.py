@@ -60,7 +60,6 @@ class CategoryViewSetTestCase(TestCase):
         category.refresh_from_db()
         assert data['name'] == category.name
 
-
 class SupplierViewSetTestCase(TestCase):
     def setUp(self):
         self.client = APIClient()
@@ -120,7 +119,6 @@ class SupplierViewSetTestCase(TestCase):
         supplier.refresh_from_db()
         assert data['name'] == supplier.name
 
-
 class PointOfSaleViewSetTestCase(TestCase):
     def setUp(self):
         self.client = APIClient()
@@ -179,7 +177,6 @@ class PointOfSaleViewSetTestCase(TestCase):
 
         point.refresh_from_db()
         assert data['name'] == point.name
-
 
 class ProductViewSetTestCase(TestCase):
     def setUp(self):
@@ -255,7 +252,6 @@ class ProductViewSetTestCase(TestCase):
 
         product.refresh_from_db()
         assert data['name'] == product.name
-
 
 class OrderViewSetTestCase(TestCase):
     def setUp(self):

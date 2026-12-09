@@ -2,7 +2,6 @@
 from django.utils import timezone
 from rest_framework.permissions import BasePermission
 
-
 def is_manager(user):
     if not user.is_authenticated:
         return False
@@ -12,16 +11,11 @@ def is_manager(user):
         and user.profile.role in ['admin', 'seller']
     )
 
-
 class IsManager(BasePermission):
     message = 'У вас недостаточно прав для выполнения этой операции.'
 
     def has_permission(self, request, view):
         return is_manager(request.user)
-
-
-
-
 
 class TotpRequired(BasePermission):
     message = 'Сначала настройте OTP в своём профиле.'

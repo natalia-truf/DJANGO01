@@ -6,24 +6,20 @@ class CategorySerializer(serializers.ModelSerializer):
         model = Category
         fields = ['id', 'name', 'picture']
 
-
 class SupplierSerializer(serializers.ModelSerializer):
     class Meta:
         model = Supplier
         fields = ['id', 'name', 'phone']
-
 
 class PointOfSaleSerializer(serializers.ModelSerializer):
     class Meta:
         model = PointOfSale
         fields = ['id', 'name', 'address']
 
-
 class ProductImageSerializer(serializers.ModelSerializer):
     class Meta:
         model = ProductImage
         fields = ['id', 'product', 'picture']
-
 
 class ProductSerializer(serializers.ModelSerializer):
     category = CategorySerializer(read_only=True)
@@ -48,7 +44,6 @@ class ProductSerializer(serializers.ModelSerializer):
         fields = ['id', 'name', 'price', 'category', 'category_id',
                   'supplier', 'supplier_id', 'description', 'picture', 'images']
 
-
 class OrderSerializer(serializers.ModelSerializer):
     product = ProductSerializer(read_only=True)
     point = PointOfSaleSerializer(read_only=True)
@@ -60,7 +55,6 @@ class OrderSerializer(serializers.ModelSerializer):
     )
     username = serializers.CharField(source='user.username', read_only=True)
     total_price = serializers.ReadOnlyField()
-
 
     def validate_quantity(self, value):
         if value <= 0:
