@@ -204,10 +204,14 @@ class ProductViewSet(GenericViewSet, mixins.ListModelMixin, mixins.CreateModelMi
             min_price=Min("price")
         )
 
-        stats = {
-            key: (value if value is not None else 0)
-            for key, value in stats.items()
-        }
+        if stats['avg_price'] is None:
+            stats['avg_price'] = 0
+
+        if stats['max_price'] is None:
+            stats['max_price'] = 0
+
+        if stats['min_price'] is None:
+            stats['min_price'] = 0
 
         serializer = ProductStatsSerializer(instance=stats)
         return Response(serializer.data)
@@ -361,7 +365,7 @@ class UserProfileViewSet(GenericViewSet):
         key = serializers.CharField()
 
     @action(detail=False, url_path="check-login", methods=['GET'], permission_classes=[])
-    def get_check_login(self, request, *args, **kwargs):
+    def check_login(self, request, *args, **kwargs):
         return Response({
             'is_authenticated': request.user.is_authenticated
         })
@@ -369,7 +373,7 @@ class UserProfileViewSet(GenericViewSet):
     
     
     @action(detail=False, url_path="me", methods=['GET'], permission_classes=[])
-    def get_me(self, request, *args, **kwargs):
+    def me(self, request, *args, **kwargs):
         data = {
             'is_authenticated': request.user.is_authenticated
         }
@@ -470,7 +474,7 @@ class UserProfileViewSet(GenericViewSet):
 
 
     @action(detail=False, url_path='otp-status', methods=['GET'])
-    def get_otp_status(self, request, *args, **kwargs):
+    def otp_status(self, request, *args, **kwargs):
         profile = request.user.profile
         session = request.session
 

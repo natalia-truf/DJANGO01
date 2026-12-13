@@ -35,7 +35,7 @@ class ProductSerializer(serializers.ModelSerializer):
     def validate_price(self, value):
         if value <= 0:
             raise serializers.ValidationError(
-                'Цена не может быть отрицательной.'
+                'Цена должна быть больше нуля.'
             )
         return value
 

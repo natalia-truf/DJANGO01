@@ -145,30 +145,30 @@ const useShopStore = defineStore("ShopStore", () => {
     }
 
     async function removeProduct(id) {
-    return axios.delete(`/api/products/${id}/`)
-        .then(async () => {
-            await refreshProducts();
-            return { success: true };
-        }, error => {
-            showError(error);
-            return { success: false };
-        });
-}
+        return axios.delete(`/api/products/${id}/`)
+            .then(async () => {
+                await refreshProducts();
+                return { success: true };
+            }, error => {
+                showError(error);
+                return { success: false };
+            });
+    }
 
-async function updateProduct(id, formData) {
-    return axios.put(`/api/products/${id}/`, formData)
-        .then(async response => {
-            await refreshProducts();
+    async function updateProduct(id, formData) {
+        return axios.put(`/api/products/${id}/`, formData)
+            .then(async response => {
+                await refreshProducts();
 
-            return {
-                success: true,
-                data: response.data
-            };
-        }, error => {
-            showError(error);
-            return { success: false };
-        });
-}
+                return {
+                    success: true,
+                    data: response.data
+                };
+            }, error => {
+                showError(error);
+                return { success: false };
+            });
+    }
     async function fetchCategories() {
         const r = await axios.get("/api/categories/", {
             params: { name: categoriesFilter.value.name }

@@ -28,7 +28,9 @@ async function onLogoutButtonClick() {
 <template>
     <nav class="navbar navbar-expand-sm bg-body-tertiary">
         <div class="container-fluid">
-            <a class="navbar-brand" href="#">Navbar</a>
+            <router-link class="navbar-brand" to="/products">
+                Магазин одежды
+            </router-link>
 
             <button
                 class="navbar-toggler"

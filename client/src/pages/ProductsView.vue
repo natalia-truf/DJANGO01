@@ -47,8 +47,8 @@ const nameFilterSearch = ref('');
 const nameFilterOpen = ref(false);
 const filteredProductsByName = computed(() => {
   const q = nameFilterSearch.value.toLowerCase();
-  if (!q) return shopStore.products;
-  return shopStore.products.filter(p => p.name.toLowerCase().includes(q));
+  if (!q) return shopStore.allProducts;
+  return shopStore.allProducts.filter(p => p.name.toLowerCase().includes(q));
 });
 function selectFilterName(p) {
   shopStore.productsFilter.name = p.name;
