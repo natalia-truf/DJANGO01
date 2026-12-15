@@ -372,6 +372,7 @@ async function onOtpSuccess() {
       </div>
     </div>
   </div>
+  
   <OtpModal
     v-if="isManager"
     v-model="showOtpModal"

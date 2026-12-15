@@ -93,12 +93,14 @@ const filteredCategories = computed(() => {
   if (!q) return shopStore.allCategories;
   return shopStore.allCategories.filter(c => c.name.toLowerCase().includes(q));
 });
+
 function selectFilterCategory(c) {
   shopStore.productsFilter.category = c.id;
   categoryFilterSearch.value = c.name;
   categoryFilterOpen.value = false;
   fetchProductsFromFirstPage();
 }
+
 function clearFilterCategory() {
   shopStore.productsFilter.category = '';
   categoryFilterSearch.value = '';
@@ -126,7 +128,6 @@ async function checkOtpBeforeAction(action) {
                 await modalClosed;
             }
 
-            // Убираем оставшееся затемнение Bootstrap
             document.querySelectorAll('.modal-backdrop').forEach(backdrop => {
                 backdrop.remove();
             });

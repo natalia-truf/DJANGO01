@@ -43,12 +43,14 @@ const filteredSuppliersByName = computed(() => {
   if (!q) return shopStore.allSuppliers;
   return shopStore.allSuppliers.filter(s => s.name.toLowerCase().includes(q));
 });
+
 function selectFilterName(s) {
   shopStore.suppliersFilter.name = s.name;
   nameFilterSearch.value = s.name;
   nameFilterOpen.value = false;
   fetchSuppliersFromFirstPage();
 }
+
 function clearFilterName() {
   shopStore.suppliersFilter.name = '';
   nameFilterSearch.value = '';
@@ -63,12 +65,14 @@ const filteredSuppliersByPhone = computed(() => {
   if (!q) return shopStore.allSuppliers;
   return shopStore.allSuppliers.filter(s => String(s.phone).includes(q));
 });
+
 function selectFilterPhone(s) {
   shopStore.suppliersFilter.phone = s.phone;
   phoneFilterSearch.value = s.phone;
   phoneFilterOpen.value = false;
   fetchSuppliersFromFirstPage();
 }
+
 function clearFilterPhone() {
   shopStore.suppliersFilter.phone = '';
   phoneFilterSearch.value = '';
@@ -287,6 +291,7 @@ async function onOtpSuccess() {
       </div></div>
     </div>
   </div>
+  
   <OtpModal
     v-if="isManager"
     v-model="showOtpModal"

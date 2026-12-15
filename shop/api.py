@@ -149,9 +149,6 @@ class PointOfSaleViewSet(GenericViewSet, mixins.ListModelMixin, mixins.CreateMod
         serializer = CountStatsSerializer(instance=stats)
         return Response(serializer.data)
 
-
-
-
 class ProductViewSet(GenericViewSet, mixins.ListModelMixin, mixins.CreateModelMixin,
                      mixins.RetrieveModelMixin, mixins.UpdateModelMixin, mixins.DestroyModelMixin):
     queryset = Product.objects.all().annotate(
@@ -224,8 +221,6 @@ class ProductViewSet(GenericViewSet, mixins.ListModelMixin, mixins.CreateModelMi
 
         return Response([str(price) for price in prices])
 
-
-
 class ProductImageViewSet(GenericViewSet, mixins.ListModelMixin, mixins.CreateModelMixin,
                           mixins.RetrieveModelMixin, mixins.UpdateModelMixin, mixins.DestroyModelMixin):
     queryset = ProductImage.objects.all()
@@ -236,9 +231,6 @@ class ProductImageViewSet(GenericViewSet, mixins.ListModelMixin, mixins.CreateMo
             return [AllowAny()]
 
         return [IsManager(), TotpRequired()]
-
-
-
 
 class OrderViewSet(GenericViewSet, mixins.ListModelMixin, mixins.CreateModelMixin,
                    mixins.RetrieveModelMixin, mixins.UpdateModelMixin, mixins.DestroyModelMixin):
@@ -356,7 +348,6 @@ class OrderViewSet(GenericViewSet, mixins.ListModelMixin, mixins.CreateModelMixi
         wb.save(response)
         return response
 
-
 class UserProfileViewSet(GenericViewSet):
     permission_classes = [IsAuthenticated]
     queryset = User.objects.all()
@@ -369,9 +360,7 @@ class UserProfileViewSet(GenericViewSet):
         return Response({
             'is_authenticated': request.user.is_authenticated
         })
-
-    
-    
+     
     @action(detail=False, url_path="me", methods=['GET'], permission_classes=[])
     def me(self, request, *args, **kwargs):
         data = {
@@ -409,7 +398,6 @@ class UserProfileViewSet(GenericViewSet):
 
         return Response({'success': True})
 
-    
     @action(detail=False, url_path="register", methods=['POST'], permission_classes=[])
     def register(self, request, *args, **kwargs):
         username = request.data.get('username')
@@ -441,7 +429,6 @@ class UserProfileViewSet(GenericViewSet):
     def logout(self, request, *args, **kwargs):
         django_logout(request)
         return Response({'success': True})
-
     
     @action(
         detail=False,
@@ -471,7 +458,6 @@ class UserProfileViewSet(GenericViewSet):
             return Response({'success': True})
 
         return Response({'success': False})
-
 
     @action(detail=False, url_path='otp-status', methods=['GET'])
     def otp_status(self, request, *args, **kwargs):
