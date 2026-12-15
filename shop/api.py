@@ -158,7 +158,7 @@ class ProductViewSet(GenericViewSet, mixins.ListModelMixin, mixins.CreateModelMi
     pagination_class = CustomPagination
 
     def get_permissions(self):
-        if self.action in ['list', 'retrieve', 'get_unique_prices']:
+        if self.action in ['list', 'retrieve']:
             return [AllowAny()]
 
         if self.action == 'get_stats':
@@ -212,14 +212,6 @@ class ProductViewSet(GenericViewSet, mixins.ListModelMixin, mixins.CreateModelMi
 
         serializer = ProductStatsSerializer(instance=stats)
         return Response(serializer.data)
-
-    @action(detail=False, methods=["GET"], url_path="unique-prices")
-    def get_unique_prices(self, request, *args, **kwargs):
-        prices = Product.objects.values_list(
-            'price', flat=True
-        ).distinct().order_by('price')
-
-        return Response([str(price) for price in prices])
 
 class ProductImageViewSet(GenericViewSet, mixins.ListModelMixin, mixins.CreateModelMixin,
                           mixins.RetrieveModelMixin, mixins.UpdateModelMixin, mixins.DestroyModelMixin):
