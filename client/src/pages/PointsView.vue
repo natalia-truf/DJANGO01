@@ -5,6 +5,7 @@ import { ref, computed, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import OtpModal from '@/components/OtpModal.vue';
 import { Modal } from 'bootstrap';
+import Pagination from '@/components/Pagination.vue';
 
 const shopStore = useShopStore();
 const profileStore = useProfileStore();
@@ -19,10 +20,6 @@ const pointToAdd = ref({});
 const pointToEdit = ref({});
 const showOtpModal = ref(false);
 const pendingAction = ref(null);
-
-const pagesCount = computed(() => {
-    return Math.ceil(shopStore.pointsTotalCount / shopStore.pageItemsCount);
-});
 
 watch(() => shopStore.pointsPage, () => {
   shopStore.fetchPoints();
@@ -322,29 +319,13 @@ async function onOtpSuccess() {
       </tbody>
     </table>
 
-    <nav aria-label="Page navigation" v-if="shopStore.pointsTotalCount > 10">
-      <ul class="pagination justify-content-center">
-        <li class="page-item" @click="shopStore.pointsPage -= 1" :class="{ disabled: shopStore.pointsPage === 1 }">
-          <a class="page-link" href="#">Previous</a>
-        </li>
-        <li @click="shopStore.pointsPage = shopStore.pointsPage - 1" class="page-item" v-if="shopStore.pointsPage - 1 > 0">
-          <a class="page-link">{{ shopStore.pointsPage - 1 }}</a>
-        </li>
-        <li class="page-item active" v-if="shopStore.pointsPage > 0">
-          <span class="page-link">{{ shopStore.pointsPage }}</span>
-        </li>
-        <li @click="shopStore.pointsPage = shopStore.pointsPage + 1" class="page-item" v-if="shopStore.pointsPage + 1 <= pagesCount">
-          <a class="page-link">{{ shopStore.pointsPage + 1 }}</a>
-        </li>
-        <li @click="shopStore.pointsPage = shopStore.pointsPage + 2" class="page-item" v-if="shopStore.pointsPage + 2 <= pagesCount">
-          <a class="page-link">{{ shopStore.pointsPage + 2 }}</a>
-        </li>
-        <li class="page-item" @click="shopStore.pointsPage += 1" :class="{ disabled: shopStore.pointsPage === pagesCount }">
-          <a class="page-link" href="#">Next</a>
-        </li>
-      </ul>
-    </nav>
-
+    <Pagination
+        :current-page="shopStore.pointsPage"
+        :total-count="shopStore.pointsTotalCount"
+        :page-size="shopStore.pageItemsCount"
+        @page-change="shopStore.pointsPage = $event"
+    />
+    
     <div v-if="isManager" class="modal fade" id="editPointModal" tabindex="-1">
       <div class="modal-dialog">
         <div class="modal-content">

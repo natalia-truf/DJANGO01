@@ -5,6 +5,7 @@ import { ref, computed, watch } from 'vue';
 import OtpModal from '@/components/OtpModal.vue';
 import { useRouter } from 'vue-router';
 import { Modal } from 'bootstrap';
+import Pagination from '@/components/Pagination.vue';
 
 const shopStore = useShopStore();
 const profileStore = useProfileStore();
@@ -26,10 +27,6 @@ const productEditPictureRef = ref();
 const galleryPictureRef = ref();
 const viewImageUrl = ref();
 const selectedProductForAlbum = ref({});
-
-const pagesCount = computed(() => {
-  return Math.ceil(shopStore.productsTotalCount / shopStore.pageItemsCount);
-});
 
 watch(() => shopStore.productsPage, () => {
   shopStore.fetchProducts();
@@ -481,29 +478,13 @@ async function onOtpSuccess() {
       </tbody>
     </table>
 
-    <nav aria-label="Page navigation" v-if="shopStore.productsTotalCount > 10">
-      <ul class="pagination justify-content-center">
-        <li class="page-item" @click="shopStore.productsPage -= 1" :class="{ disabled: shopStore.productsPage === 1 }">
-          <a class="page-link" href="#">Previous</a>
-        </li>
-        <li @click="shopStore.productsPage = shopStore.productsPage - 1" class="page-item" v-if="shopStore.productsPage - 1 > 0">
-          <a class="page-link">{{ shopStore.productsPage - 1 }}</a>
-        </li>
-        <li class="page-item active" v-if="shopStore.productsPage > 0">
-          <span class="page-link">{{ shopStore.productsPage }}</span>
-        </li>
-        <li @click="shopStore.productsPage = shopStore.productsPage + 1" class="page-item" v-if="shopStore.productsPage + 1 <= pagesCount">
-          <a class="page-link">{{ shopStore.productsPage + 1 }}</a>
-        </li>
-        <li @click="shopStore.productsPage = shopStore.productsPage + 2" class="page-item" v-if="shopStore.productsPage + 2 <= pagesCount">
-          <a class="page-link">{{ shopStore.productsPage + 2 }}</a>
-        </li>
-        <li class="page-item" @click="shopStore.productsPage += 1" :class="{ disabled: shopStore.productsPage === pagesCount }">
-          <a class="page-link" href="#">Next</a>
-        </li>
-      </ul>
-    </nav>
-
+    <Pagination
+        :current-page="shopStore.productsPage"
+        :total-count="shopStore.productsTotalCount"
+        :page-size="shopStore.pageItemsCount"
+        @page-change="shopStore.productsPage = $event"
+    />
+   
     <div class="modal fade" id="editProductModal" tabindex="-1">
       <div class="modal-dialog"><div class="modal-content">
         <div class="modal-header">

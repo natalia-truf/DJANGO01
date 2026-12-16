@@ -6,6 +6,7 @@ import { useRouter } from 'vue-router';
 import axios from 'axios';
 import OtpModal from '@/components/OtpModal.vue';
 import { Modal } from 'bootstrap';
+import Pagination from '@/components/Pagination.vue';
 
 const shopStore = useShopStore();
 const profileStore = useProfileStore();
@@ -132,10 +133,6 @@ async function exportToExcel() {
   link.click();
   link.remove();
 }
-
-const pagesCount = computed(() => {
-  return Math.ceil(shopStore.ordersTotalCount / shopStore.pageItemsCount);
-});
 
 watch(() => shopStore.ordersPage, () => {
   shopStore.fetchOrders();
@@ -393,16 +390,12 @@ async function onOtpSuccess() {
       </tbody>
     </table>
 
-    <nav aria-label="Page navigation" v-if="shopStore.ordersTotalCount > 10">
-      <ul class="pagination justify-content-center">
-        <li class="page-item" @click="shopStore.ordersPage -= 1" :class="{ disabled: shopStore.ordersPage === 1 }"><a class="page-link" href="#">Previous</a></li>
-        <li @click="shopStore.ordersPage = shopStore.ordersPage - 1" class="page-item" v-if="shopStore.ordersPage - 1 > 0"><a class="page-link">{{ shopStore.ordersPage - 1 }}</a></li>
-        <li class="page-item active" v-if="shopStore.ordersPage > 0"><span class="page-link">{{ shopStore.ordersPage }}</span></li>
-        <li @click="shopStore.ordersPage = shopStore.ordersPage + 1" class="page-item" v-if="shopStore.ordersPage + 1 <= pagesCount"><a class="page-link">{{ shopStore.ordersPage + 1 }}</a></li>
-        <li @click="shopStore.ordersPage = shopStore.ordersPage + 2" class="page-item" v-if="shopStore.ordersPage + 2 <= pagesCount"><a class="page-link">{{ shopStore.ordersPage + 2 }}</a></li>
-        <li class="page-item" @click="shopStore.ordersPage += 1" :class="{ disabled: shopStore.ordersPage === pagesCount }"><a class="page-link" href="#">Next</a></li>
-      </ul>
-    </nav>
+    <Pagination
+        :current-page="shopStore.ordersPage"
+        :total-count="shopStore.ordersTotalCount"
+        :page-size="shopStore.pageItemsCount"
+        @page-change="shopStore.ordersPage = $event"
+    />
 
     <div v-if="isManager" class="modal fade" id="editOrderModal" tabindex="-1">
       <div class="modal-dialog">
